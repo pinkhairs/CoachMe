@@ -1,26 +1,18 @@
-import { generate } from "./coach.js";
-import Fastify from "fastify";
-import { healthResponse } from "@coachme/contracts";
+import { buildApp } from "./app.js";
 
-const app = Fastify({ logger: true });
-app.get("/health", async () => healthResponse.parse({ status: "ok" }));
-
-app.post("/api/coach", async (request, reply) => {
-  try {
-    return await generate(request.body);
-  } catch {
-    return reply
-      .code(502)
-      .send({ error: "Check the server model settings or retry." });
-  }
+const app = await buildApp({
+  databaseUrl: process.env.DATABASE_URL,
+  allowRegistration: process.env.COACH_ALLOW_REGISTRATION === "true",
+  secureCookie: process.env.COACH_INSECURE_LOCAL_COOKIE !== "true",
+  logger: true,
+  webRoot: process.env.COACH_WEB_ROOT,
+  backgroundJobs: process.env.COACH_BACKGROUND_JOBS === "true",
 });
 
 try {
-  await app.listen({
-    port: Number(process.env.PORT ?? 3001),
-    host: "127.0.0.1",
-  });
+  await app.listen({ port: Number(process.env.PORT ?? 3001), host: process.env.HOST ?? "127.0.0.1" });
 } catch (error) {
   app.log.error(error);
+  await app.close();
   process.exitCode = 1;
 }

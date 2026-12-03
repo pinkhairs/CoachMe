@@ -1,0 +1,48 @@
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: coachme
+      POSTGRES_USER: coachme
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set a URL-safe PostgreSQL password}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "coachme", "-d", "coachme"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+  api:
+    image: coachme-local
+    build: .
+    environment:
+      DATABASE_URL: postgresql://coachme:${POSTGRES_PASSWORD}@db:5432/coachme
+      HOST: 0.0.0.0
+      COACH_WEB_ROOT: /app/apps/web/dist
+      COACH_ALLOW_REGISTRATION: ${COACH_ALLOW_REGISTRATION:-false}
+      COACH_BACKGROUND_JOBS: "true"
+      COACH_PROVIDER: ${COACH_PROVIDER:-openai}
+      COACH_MODEL: ${COACH_MODEL:?Set the model name}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${COACH_PORT:-3001}:3001"
+  worker:
+    image: coachme-local
+    command: ["pnpm", "--filter", "@coachme/worker", "start"]
+    environment:
+      DATABASE_URL: postgresql://coachme:${POSTGRES_PASSWORD}@db:5432/coachme
+      COACH_PROVIDER: ${COACH_PROVIDER:-openai}
+      COACH_MODEL: ${COACH_MODEL:?Set the model name}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+    depends_on:
+      db:
+        condition: service_healthy
+      api:
+        condition: service_started
+volumes:
+  pgdata:

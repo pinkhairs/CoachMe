@@ -158,3 +158,9 @@ vite.config.ts.timestamp-*
 
 node_modules/
 dist/
+
+/playwright-report/
+/test-results/
+
+.env
+.env.*

@@ -5,12 +5,17 @@ const instructions = {
     "Return {question:string}. Ask one useful new wizard question informed by prior answers. Respect skips. Return an empty question when enough is known.",
   plan: "Return {objective:string,forecast:string,lessons:string[],journal:[{name:string,fields:string[]}]}. Personalize ordered lesson titles and useful log types. Forecast plausible progress three months from creation conditional on logging days per week. Acknowledge unknowns. Never promise outcomes.",
   teach:
-    "Return {reading:string,question:string,choices:string[],correct:number,hint:string,suggestions:string[]}. Teach the selected topic with a worked example and one understanding check. Correct is the zero-based answer index. Use current order for references. Adapt to prior results and logs.",
+    "Return {reading:string,question:string,choices:string[],correct:number,hint:string,suggestions:string[]}. Teach the selected topic with a worked example and one understanding check. Correct is the zero-based answer index. Use the current order. Explain missing prerequisites in place and reference only concepts in completed lessons. Use any recent practice note to adjust difficulty. Adapt to prior results and logs.",
   chat: "Return {answer:string,suggestions:string[]}. Answer the latest message, help solve the problem and suggest short follow-up questions.",
+  journalType: "Return {name:string,fields:string[]}. Propose one useful new journal entry type that does not duplicate existing types. Include only fields the user asked for or would reasonably need.",
+  review:
+    "Return {memories:string[],nextPractice:string,note:string}. Extract up to five new, lasting facts explicitly supported by the supplied evidence. Keep notes factual and relevant to this coach. Never infer sensitive traits or treat a quiz pass as proof of real-world mastery. If evidence calls for extra practice, suggest one specific lesson title. Otherwise use an empty nextPractice. A brief note can recognize observed improvement or suggest a change in difficulty.",
   log: "Return {type:string,values:[{field:string,value:string}]}. Extract only stated facts using one existing journal type and its exact field names. Leave unknown fields out.",
 };
 
-export async function generate(input: unknown) {
+export async function generate(input: unknown, recordUsage?: (usage: {
+  provider: string; model: string; task: string; input: number; output: number;
+}) => void) {
   const { task, context } = requestSchema.parse(input);
   const claude = process.env.COACH_PROVIDER === "anthropic";
   const key = claude
@@ -29,7 +34,7 @@ export async function generate(input: unknown) {
     headers["x-api-key"] = key;
     headers["anthropic-version"] = "2023-06-01";
   } else headers.authorization = "Bearer " + key;
-  const response = await fetch(
+  const send = () => fetch(
     claude
       ? "https://api.anthropic.com/v1/messages"
       : "https://api.openai.com/v1/chat/completions",
@@ -48,11 +53,29 @@ export async function generate(input: unknown) {
       ),
     },
   );
+  let response = await send();
+  if (response.status === 429 || response.status >= 500) {
+    const retryAfter = response.headers.get("retry-after");
+    const seconds = retryAfter === null ? 1 : Number(retryAfter);
+    if (Number.isFinite(seconds) && seconds >= 0 && seconds <= 2) {
+      await response.body?.cancel();
+      await new Promise(resolve => setTimeout(resolve, seconds * 1000));
+      response = await send();
+    }
+  }
   if (!response.ok) throw new Error("Provider request failed");
   const data = (await response.json()) as {
     content?: { text: string }[];
     choices?: { message: { content: string } }[];
+    usage?: { input_tokens?: number; output_tokens?: number; prompt_tokens?: number; completion_tokens?: number };
   };
+  if (data.usage) {
+    recordUsage?.({
+      provider: claude ? "anthropic" : "openai", model, task,
+      input: data.usage.input_tokens ?? data.usage.prompt_tokens ?? 0,
+      output: data.usage.output_tokens ?? data.usage.completion_tokens ?? 0,
+    });
+  }
   return parseResult(
     task,
     (claude ? data.content?.[0]?.text : data.choices?.[0]?.message.content) ??

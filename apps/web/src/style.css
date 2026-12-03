@@ -95,3 +95,5 @@ li {
 [role="alert"] {
   color: #982c18;
 }
+.coach-picker{max-width:660px;margin:auto;padding:0 22px;display:flex;align-items:end;gap:12px}.coach-picker label{flex:1}.coach-picker button{margin-bottom:12px}.check{display:inline;width:auto;margin-right:6px}
+.account-bar{max-width:660px;margin:auto;padding:12px 22px 0}.account-bar button{font-size:14px;padding:8px}

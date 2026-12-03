@@ -1,1 +1,1 @@
-{"name":"coachme","private":true,"scripts":{"dev":"pnpm --parallel --filter @coachme/web --filter @coachme/api dev","check":"pnpm -r check","build":"pnpm --filter @coachme/web build"}}
+{"name":"coachme","private":true,"scripts":{"dev":"pnpm --parallel --filter @coachme/web --filter @coachme/api dev","check":"pnpm -r check","build":"pnpm --filter @coachme/web build"},"devDependencies":{"@playwright/test":"^1.65.2"}}

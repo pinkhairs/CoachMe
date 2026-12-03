@@ -1,0 +1,38 @@
+import { expect, test } from "@playwright/test";
+
+test("account data persists after sign-out and stays isolated", async ({ page }) => {
+  test.skip(!process.env.COACH_TEST_DATABASE_URL, "Requires a local PostgreSQL-backed API.");
+  const first = "first-" + crypto.randomUUID().slice(0, 8);
+  const second = "second-" + crypto.randomUUID().slice(0, 8);
+  const password = "local test passphrase";
+  async function authenticate(username: string, action: "Create account" | "Sign in") {
+    await page.getByLabel("Username").fill(username);
+    await page.getByLabel("Password", { exact: true }).fill(password);
+    await page.getByRole("button", { name: action }).click();
+    await expect(page.getByText(new RegExp(username + " ·"))).toBeVisible();
+  }
+
+  await page.goto("/");
+  await authenticate(first, "Create account");
+  await page.getByLabel("I want to").fill("Code Python");
+  await page.getByRole("button", { name: "Add coach" }).click();
+  await page.getByLabel("I want to").fill("Learn guitar");
+  await expect(page.getByText("Saved to your account")).toBeVisible();
+  await page.getByRole("button", { name: "Sign out" }).click();
+
+  await authenticate(second, "Create account");
+  await expect(page.getByLabel("I want to")).toHaveValue("");
+  await expect(page.getByRole("combobox", { name: "Coach", exact: true }).locator("option")).toHaveCount(1);
+  await page.getByRole("button", { name: "Delete account" }).click();
+  await page.getByLabel("Confirm account deletion with your password").fill(password);
+  await page.getByRole("button", { name: "Permanently delete" }).click();
+
+  await authenticate(first, "Sign in");
+  await expect(page.getByLabel("I want to")).toHaveValue("Learn guitar");
+  await page.getByRole("combobox", { name: "Coach", exact: true }).selectOption({ label: "Code Python" });
+  await expect(page.getByLabel("I want to")).toHaveValue("Code Python");
+  await page.getByRole("button", { name: "Delete account" }).click();
+  await page.getByLabel("Confirm account deletion with your password").fill(password);
+  await page.getByRole("button", { name: "Permanently delete" }).click();
+  await expect(page.getByRole("heading", { name: "Sign in to CoachMe" })).toBeVisible();
+});

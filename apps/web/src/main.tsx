@@ -1,97 +1,61 @@
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "./style.css";
 
-type Entry = { type: string; values: { field: string; value: string }[] };
-type Plan = {
-  objective: string;
-  forecast: string;
-  lessons: string[];
-  journal: { name: string; fields: string[] }[];
-};
-type Lesson = {
-  reading: string;
-  question: string;
-  choices: string[];
-  correct: number;
-  hint: string;
-  suggestions: string[];
-  topic: string;
-  messages: string[];
-  attempts: number;
-};
-type State = {
-  goal: string;
-  name: string;
-  style: string;
-  days: number;
-  answers: { question: string; answer: string }[];
-  question: string;
-  plan?: Plan;
-  approved: boolean;
-  active?: Lesson;
-  done: { topic: string; attempts: number }[];
-  logs: (Entry & { day: string })[];
-  draft?: Entry;
-  message: string;
-  note: string;
-  answer: string;
-  created?: string;
-};
-const initial: State = {
-  goal: "",
-  name: "Coach",
-  style: "",
-  days: 3,
-  answers: [],
-  question: "",
-  approved: false,
-  done: [],
-  logs: [],
-  message: "",
-  note: "",
-  answer: "",
-};
-const key = "coachme.local.v1";
-function dateKey(date: Date) {
-  return [
-    date.getFullYear(),
-    String(date.getMonth() + 1).padStart(2, "0"),
-    String(date.getDate()).padStart(2, "0"),
-  ].join("-");
-}
+import { apiFetch } from "./api";
+import { AccountGate, type CoachStorage } from "./account";
+import { JournalTypes } from "./journal-types";
+import { coachKey, coachListKey, dateKey, initial, readLocal, sharedMemoryKey, type Entry, type JournalType, type Lesson, type Plan, type State } from "./storage";
+
 async function ask<T>(task: string, context: unknown): Promise<T> {
-  const response = await fetch("/api/coach", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ task, context }),
-  });
+  let response = await apiFetch("/api/coach", "POST", { task, context });
+  const until = Date.now() + 180_000;
+  while (response.status === 202 && Date.now() < until) {
+    const { job } = await response.json() as { job: string };
+    await new Promise(resolve => setTimeout(resolve, 2000));
+    response = await apiFetch(`/api/coach/jobs/${encodeURIComponent(job)}`);
+  }
+  if (response.status === 202) throw Error("Your coach is still working. Try again shortly.");
   if (!response.ok)
     throw Error(
       "Could not reach the coach. Check the API and model settings, then retry.",
     );
   return response.json();
 }
-function App() {
-  const [s, set] = useState<State>(
-    () => JSON.parse(localStorage.getItem(key) ?? "null") ?? initial,
-  );
+function Coach({ id, shared, updateShared, storage, mode, rename }: {
+  id: string;
+  storage: CoachStorage;
+  mode: string;
+  rename: (goal: string) => void;
+  shared: string[];
+  updateShared: (value: string[]) => void;
+}) {
+  const key = coachKey(id);
+  const [s, set] = useState<State>(() => readLocal(key, initial, storage));
+  const latest = useRef(s);
+  const pending = useRef(false);
   const [tab, show] = useState("Today");
   const [busy, wait] = useState(false);
   const [error, warn] = useState("");
   const [feedback, tell] = useState("");
   const { plan, active, draft } = s;
+  const [reviewIssue, setReviewIssue] = useState(false);
+  const [reviewAttempt, retryReview] = useState(0);
   function save(change: Partial<State>) {
-    const next = { ...s, ...change };
+    const next = { ...latest.current, ...change };
     try {
-      localStorage.setItem(key, JSON.stringify(next));
+      storage.setItem(key, JSON.stringify(next));
+      latest.current = next;
       set(next);
+      if (change.goal !== undefined) rename(change.goal);
       warn("");
     } catch {
       warn("Device storage is full. Changes could not be saved.");
     }
   }
   async function run(action: () => Promise<void>) {
+    if (pending.current) return;
+    pending.current = true;
     wait(true);
     warn("");
     try {
@@ -99,6 +63,7 @@ function App() {
     } catch (e) {
       warn(e instanceof Error ? e.message : "Please retry.");
     } finally {
+      pending.current = false;
       wait(false);
     }
   }
@@ -113,8 +78,10 @@ function App() {
     ...profile,
     objective: plan?.objective,
     lessons: plan?.lessons,
-    completed: s.done,
     recentLogs: s.logs.slice(-10),
+    memories: [...(s.memories ?? []), ...(s.useSharedMemory === false ? [] : shared)],
+    practiceNote: s.practiceNote,
+    completed: s.done,
   };
   async function discover(finish = false, skip = false) {
     const answers = s.question
@@ -126,7 +93,10 @@ function App() {
           },
         ]
       : s.answers;
-    const details = { ...profile, answers };
+    const details = {
+      ...profile, answers,
+      memories: s.useSharedMemory === false ? [] : shared.filter(value => value.trim()),
+    };
     if (!finish) {
       const { question } = await ask<{ question: string }>("discover", details);
       if (question) {
@@ -135,14 +105,24 @@ function App() {
       }
     }
     const proposal = await ask<Plan>("plan", details);
-    save({ answers, question: "", answer: "", plan: proposal });
+    save({ answers, question: "", answer: "", plan: { ...proposal, lessonIds: proposal.lessons.map(() => crypto.randomUUID()) } });
   }
   const commitment = (
     <label>
       Logging days per week
       <select
         value={s.days}
-        onChange={(e) => save({ days: Number(e.target.value) })}
+        onChange={(e) => {
+          const days = Number(e.target.value);
+          const today = dateKey(new Date());
+          save(s.approved ? {
+            days,
+            commitments: [
+              ...(s.commitments ?? [{ from: s.created ?? today, days: s.days }]).filter(c => c.from !== today),
+              { from: today, days },
+            ],
+          } : { days });
+        }}
       >
         {[1, 2, 3, 4, 5, 6, 7].map((n) => (
           <option key={n}>{n}</option>
@@ -150,14 +130,20 @@ function App() {
       </select>
     </label>
   );
-  const next = plan?.lessons.find((t) => !s.done.some((d) => d.topic === t));
-  function start(topic: string) {
+  const topics = plan?.lessons.map((title, index) => ({ title, id: plan.lessonIds?.[index] ?? title })) ?? [];
+  const complete = (topic: { id: string; title: string }) =>
+    s.done.some(item => (item.id ?? item.topic) === topic.id);
+  const next = topics.find(topic => !complete(topic));
+  function start(topic: { id: string; title: string }) {
     return run(async () => {
-      const lesson = await ask<Lesson>("teach", { ...context, topic });
-      save({
-        active: { ...lesson, topic, messages: [], attempts: 0 },
-        message: "",
-      });
+      if (active && (active.id ?? active.topic) === topic.id) {
+        show("Today");
+        return;
+      }
+      const paused = [...(s.paused ?? []), ...(active ? [active] : [])];
+      const lesson = paused.find(item => (item.id ?? item.topic) === topic.id)
+        ?? { ...await ask<Lesson>("teach", { ...context, topic: topic.title }), topic: topic.title, id: topic.id, messages: [], attempts: 0 };
+      save({ active: lesson, paused: paused.filter(item => (item.id ?? item.topic) !== topic.id), message: "" });
       tell("");
       show("Today");
     });
@@ -185,38 +171,96 @@ function App() {
       });
     });
   }
-  const monday = new Date();
+  async function prepareEntry(note: string) {
+    if (!plan || !note.trim()) return;
+    const parsed = await ask<Entry>("log", { types: plan.journal, note });
+    const type = plan.journal.find(item => item.name === parsed.type);
+    if (!type) throw Error("Choose a journal type to enter this manually.");
+    save({
+      draft: {
+        id: crypto.randomUUID(), type: type.name,
+        values: type.fields.map(field => ({
+          field,
+          value: parsed.values.find(value => value.field === field)?.value ?? "",
+        })),
+      },
+      note,
+    });
+    show("Journal");
+  }
+
+  const review = s.review;
+  useEffect(() => {
+    if (!review) return;
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      void ask<{ memories: string[]; nextPractice: string; note: string }>("review", {
+        ...context, sourceVersion: review.id, evidence: review.evidence,
+      }).then(result => {
+        const current = latest.current;
+        if (cancelled || current.review?.id !== review.id || !current.plan) return;
+        const plan = current.plan;
+        const title = result.nextPractice.trim();
+        const add = title && !plan.lessons.some(item => item.toLowerCase() === title.toLowerCase());
+        const ids = plan.lessonIds ?? plan.lessons;
+        const nextIndex = plan.lessons.findIndex((topic, i) => !current.done.some(item => (item.id ?? item.topic) === ids[i]));
+        const index = nextIndex < 0 ? ids.length : nextIndex;
+        const updatedPlan = add ? {
+          ...plan,
+          lessons: [...plan.lessons.slice(0, index), title, ...plan.lessons.slice(index)],
+          lessonIds: [...ids.slice(0, index), crypto.randomUUID(), ...ids.slice(index)],
+        } : plan;
+        save({
+          review: undefined, plan: updatedPlan,
+          memories: [...new Set([...(current.memories ?? []), ...result.memories])],
+          practiceNote: result.note || current.practiceNote,
+        });
+        setReviewIssue(false);
+      }).catch(() => { if (!cancelled) setReviewIssue(true); });
+    }, 1000);
+    return () => { cancelled = true; clearTimeout(timer); };
+  }, [review?.id, reviewAttempt]);
+
+  const today = new Date();
+  const monday = new Date(today);
   monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7));
-  const days = new Set(
-    s.logs
-      .filter((l) => l.day >= dateKey(monday) && l.day <= dateKey(new Date()))
-      .map((l) => l.day),
-  ).size;
+  const loggedDays = new Set(s.logs.map(log => log.day));
+  const countDays = (from: string, to: string) => [...loggedDays].filter(day => day >= from && day <= to).length;
+  const days = countDays(dateKey(monday), dateKey(today));
+  const gapStart = new Date(today);
+  gapStart.setDate(gapStart.getDate() - 14);
+  const lastLog = s.logs.reduce((latest, log) => log.day > latest ? log.day : latest, s.created ?? dateKey(today));
+  const suggestBaseline = lastLog <= dateKey(gapStart) && s.baselineDismissed !== lastLog;
+  const pastWeeks = Array.from({ length: 4 }, (_, i) => {
+    const start = new Date(monday);
+    start.setDate(start.getDate() - (i + 1) * 7);
+    const end = new Date(start);
+    end.setDate(end.getDate() + 6);
+    const from = dateKey(start);
+    const to = dateKey(end);
+    const commitment = (s.commitments ?? [{ from: s.created ?? dateKey(today), days: s.days }])
+      .filter(commitment => commitment.from <= to).at(-1);
+    return { from, to, days: countDays(from, to), commitment };
+  }).filter(week => week.commitment);
   const curriculum = plan && (
     <ol>
-      {plan.lessons.map((topic, i) => (
-        <li key={i}>
-          {topic} {s.done.some((d) => d.topic === topic) && "✓"}
+      {topics.map((topic, i) => (
+        <li key={topic.id}>
+          {topic.title} {complete(topic) && "✓"}
           <div>
             {[-1, 1].map((delta) => (
-              <button
-                className="soft"
-                key={delta}
-                disabled={!plan.lessons[i + delta] || !!active}
-                onClick={() => {
-                  const lessons = [...plan.lessons];
-                  [lessons[i], lessons[i + delta]] = [
-                    lessons[i + delta],
-                    lessons[i],
-                  ];
-                  save({ plan: { ...plan, lessons } });
-                }}
-              >
+              <button className="soft" key={delta} disabled={!topics[i + delta]} onClick={() => {
+                const ordered = [...topics];
+                [ordered[i], ordered[i + delta]] = [ordered[i + delta], ordered[i]];
+                save({ plan: { ...plan, lessons: ordered.map(item => item.title), lessonIds: ordered.map(item => item.id) } });
+              }}>
                 {delta < 0 ? "Move up" : "Move down"}
               </button>
             ))}
-            {s.approved && !active && (
-              <button onClick={() => start(topic)}>Study this</button>
+            {s.approved && (
+              <button onClick={() => start(topic)}>
+                {[active, ...(s.paused ?? [])].some(item => item && (item.id ?? item.topic) === topic.id) ? "Resume lesson" : "Study this"}
+              </button>
             )}
           </div>
         </li>
@@ -226,7 +270,7 @@ function App() {
   return (
     <main>
       <header>
-        CoachMe <small>Local preview</small>
+        CoachMe <small>{mode}</small>
       </header>
       {error && <p role="alert">{error}</p>}
       {busy && <p role="status">Your coach is thinking…</p>}
@@ -264,7 +308,7 @@ function App() {
               />
             </label>
             <p>
-              Saved in this browser. Coaching requests send relevant answers and
+              Coaching requests send relevant answers and
               recent entries to the configured AI provider.
             </p>
             <button
@@ -336,6 +380,7 @@ function App() {
                 save({
                   approved: true,
                   created: dateKey(new Date()),
+                  commitments: [{ from: dateKey(new Date()), days: s.days }],
                   plan: { ...plan, forecast: "" },
                 })
               }
@@ -355,7 +400,7 @@ function App() {
             <h1>{s.goal}</h1>
             <p>{plan.objective}</p>
             <nav>
-              {["Today", "Lessons", "Journal", "Progress"].map((t) => (
+              {["Today", "Lessons", "Journal", "Progress", "Memory"].map((t) => (
                 <button
                   key={t}
                   aria-pressed={tab === t}
@@ -367,20 +412,22 @@ function App() {
             </nav>
             {tab === "Lessons" && (
               <>
-                {active && (
-                  <p>
-                    Finish your current lesson to reorder or choose another
-                    topic.
-                  </p>
-                )}
                 {curriculum}
               </>
             )}
+            {tab === "Today" && suggestBaseline && <article>
+              <h2>Want to log a fresh starting point?</h2>
+              <p>You can pick up where you left off. A new entry can help {s.name} tailor what comes next.</p>
+              <button onClick={() => show("Journal")}>Open journal</button>
+              <button className="soft" onClick={() => save({ baselineDismissed: lastLog })}>Dismiss</button>
+            </article>}
             {tab === "Today" &&
               (!active ? (
                 <article>
                   <small>{s.name}</small>
-                  <h2>{next ?? "All lessons complete"}</h2>
+                  {s.practiceNote && <p>{s.practiceNote}</p>}
+                  {reviewIssue && <button className="soft" onClick={() => retryReview(attempt => attempt + 1)}>Retry progress review</button>}
+                  <h2>{next?.title ?? "All lessons complete"}</h2>
                   {next && (
                     <button onClick={() => start(next)}>Begin lesson</button>
                   )}
@@ -415,6 +462,7 @@ function App() {
                   >
                     Ask {s.name}
                   </button>
+                  <button className="soft" disabled={!s.message.trim()} onClick={() => run(() => prepareEntry(s.message))}>Log this</button>
                   <article>
                     <h2>Check your understanding</h2>
                     <p>{active.question}</p>
@@ -426,9 +474,13 @@ function App() {
                           if (i === active.correct) {
                             save({
                               done: [
-                                ...s.done,
-                                { topic: active.topic, attempts },
+                                ...s.done.filter(item => (item.id ?? item.topic) !== (active.id ?? active.topic)),
+                                { topic: active.topic, id: active.id, attempts },
                               ],
+                              review: {
+                                id: crypto.randomUUID(),
+                                evidence: { topic: active.topic, attempts, conversation: active.messages.slice(-8) },
+                              },
                               active: undefined,
                               message: "",
                             });
@@ -446,6 +498,15 @@ function App() {
                   </article>
                 </>
               ))}
+            {tab === "Memory" && <>
+              <h2>Coach memory</h2>
+              <label>What this coach should remember<textarea value={(s.memories ?? []).join("\n")}
+                onChange={e => save({ memories: e.target.value.split("\n") })}/></label>
+              <label><input className="check" type="checkbox" checked={s.useSharedMemory !== false}
+                onChange={e => save({ useSharedMemory: e.target.checked })}/> Use shared memories for this coach</label>
+              <label>What all your coaches should remember<textarea value={shared.join("\n")}
+                onChange={e => updateShared(e.target.value.split("\n"))}/></label>
+            </>}
             {tab === "Progress" && (
               <>
                 <h2>
@@ -453,6 +514,9 @@ function App() {
                 </h2>
                 {commitment}
                 <p>{s.done.length} lessons completed</p>
+                {pastWeeks.length > 0 && <><h2>Recent weeks</h2><ul>{pastWeeks.map(week => <li key={week.from}>
+                  Week of {week.from} · {week.days} of {week.commitment?.days} logging days
+                </li>)}</ul></>}
               </>
             )}
             {tab === "Journal" && (
@@ -482,16 +546,15 @@ function App() {
                     ))}
                     <button
                       disabled={!draft.values.some((v) => v.value.trim())}
-                      onClick={() =>
+                      onClick={() => {
+                        const current = latest.current;
+                        if (!current.draft) return;
+                        const entry = { ...current.draft, day: dateKey(new Date()) };
                         save({
-                          logs: [
-                            ...s.logs,
-                            { ...draft, day: dateKey(new Date()) },
-                          ],
-                          draft: undefined,
-                          note: "",
-                        })
-                      }
+                          logs: [...current.logs, entry], draft: undefined, note: "",
+                          review: { id: crypto.randomUUID(), evidence: entry },
+                        });
+                      }}
                     >
                       Confirm entry
                     </button>
@@ -512,36 +575,14 @@ function App() {
                     />
                     <button
                       disabled={!s.note.trim()}
-                      onClick={() =>
-                        run(async () => {
-                          const parsed = await ask<Entry>("log", {
-                            types: plan.journal,
-                            note: s.note,
-                          });
-                          const type = plan.journal.find(
-                            (t) => t.name === parsed.type,
-                          );
-                          if (!type)
-                            throw Error(
-                              "Choose a journal type below to enter this manually.",
-                            );
-                          save({
-                            draft: {
-                              type: type.name,
-                              values: type.fields.map((field) => ({
-                                field,
-                                value:
-                                  parsed.values.find((v) => v.field === field)
-                                    ?.value ?? "",
-                              })),
-                            },
-                          });
-                        })
-                      }
+                      onClick={() => run(() => prepareEntry(s.note))}
                     >
                       Prepare entry
                     </button>
                     <h2>Enter manually</h2>
+                    <JournalTypes types={plan.journal}
+                      suggest={description => ask<JournalType>("journalType", { goal: s.goal, objective: plan.objective, description, existing: plan.journal })}
+                      save={journal => save({ plan: { ...plan, journal } })}/>
                     {plan.journal.map((t) => (
                       <button
                         key={t.name}
@@ -585,4 +626,42 @@ function App() {
     </main>
   );
 }
-createRoot(document.getElementById("root")!).render(<App />);
+function App({ storage, mode }: { storage: CoachStorage; mode: string }) {
+  const [index, setIndex] = useState(() => readLocal(coachListKey, { ids: ["first"], selected: "first" }, storage));
+  const [shared, setShared] = useState(() => readLocal<string[]>(sharedMemoryKey, [], storage));
+  const [error, setError] = useState("");
+  const [names, setNames] = useState<Record<string, string>>({});
+  function saveIndex(next: typeof index) {
+    try {
+      storage.setItem(coachListKey, JSON.stringify(next));
+      setIndex(next);
+      setError("");
+    } catch {
+      setError("Could not save coach selection.");
+    }
+  }
+  return <>
+    <aside className="coach-picker">
+      <label>Coach <select value={index.selected} onChange={e => saveIndex({ ...index, selected: e.target.value })}>
+        {index.ids.map(id => <option key={id} value={id}>{(names[id] ?? readLocal(coachKey(id), initial, storage).goal) || "New coach"}</option>)}
+      </select></label>
+      <button className="soft" onClick={() => {
+        const selected = crypto.randomUUID();
+        saveIndex({ ids: [...index.ids, selected], selected });
+      }}>Add coach</button>
+      {error && <p role="alert">{error}</p>}
+    </aside>
+    <Coach key={index.selected} id={index.selected} shared={shared} storage={storage} mode={mode}
+      rename={goal => setNames(current => ({ ...current, [index.selected]: goal }))} updateShared={value => {
+      try {
+        storage.setItem(sharedMemoryKey, JSON.stringify(value));
+        setShared(value);
+        setError("");
+      } catch {
+        setError("Could not save shared memory.");
+      }
+    }}/>
+  </>;
+}
+
+createRoot(document.getElementById("root")!).render(<AccountGate>{(storage, mode) => <App storage={storage} mode={mode}/>}</AccountGate>);
