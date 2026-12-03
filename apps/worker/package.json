@@ -1,0 +1,1 @@
+{"name":"@coachme/worker","private":true,"type":"module","scripts":{"start":"tsx src/worker.ts"},"dependencies":{"pg-boss":"^12","tsx":"^4"}}

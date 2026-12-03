@@ -8,4 +8,4 @@ Requires Node.js 22.12 or newer and pnpm 11.
 - `pnpm build` creates the web bundle in `apps/web/dist`.
 - `GET http://localhost:3001/health` checks the API.
 
-The Capacitor configuration points at the web bundle. The app ID is provisional until the release identifiers are chosen.
+The Capacitor configuration points at the web bundle. The app ID is com.pixelswithin.coachme.

@@ -1,7 +1,7 @@
 import type { CapacitorConfig } from '@capacitor/cli';
 
 export default {
-  appId: 'com.coachme.app',
+  appId: 'com.pixelswithin.coachme',
   appName: 'CoachMe',
   webDir: 'dist',
 } satisfies CapacitorConfig;
