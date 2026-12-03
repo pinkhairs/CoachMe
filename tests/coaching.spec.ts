@@ -87,7 +87,7 @@ for (const goal of ["Code Python", "Lose weight"]) {
     await expect(page.getByRole("heading", { name: "What’s your goal?" })).toBeVisible();
     await page.getByRole("combobox", { name: "Coach", exact: true }).selectOption("first");
     await expect(page.getByRole("heading", { name: goal })).toBeVisible();
-    await page.clock.setSystemTime(new Date(Date.now() + 15 * 86400_000));
+    await page.clock.setSystemTime(new Date(Date.now() + 22 * 86400_000));
     await page.reload();
     await expect(page.getByRole("heading", { name: "Want to log a fresh starting point?" })).toBeVisible();
     await page.getByRole("button", { name: "Dismiss" }).click();
