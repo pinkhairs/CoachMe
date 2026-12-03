@@ -19,6 +19,9 @@ services:
       DATABASE_URL: postgresql://coachme:${POSTGRES_PASSWORD}@db:5432/coachme
       HOST: 0.0.0.0
       COACH_WEB_ROOT: /app/apps/web/dist
+      COACH_PREVIEW_AUTH: "true"
+      COACH_PREVIEW_USERNAME: ${COACH_PREVIEW_USERNAME:-preview}
+      COACH_PREVIEW_PASSWORD: ${COACH_PREVIEW_PASSWORD:?Set the preview password}
       COACH_ALLOW_REGISTRATION: ${COACH_ALLOW_REGISTRATION:-false}
       COACH_BACKGROUND_JOBS: "true"
       COACH_PROVIDER: ${COACH_PROVIDER:-openai}

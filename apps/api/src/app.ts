@@ -1,3 +1,4 @@
+import { requirePreviewAuth } from "./preview-auth.js";
 import { resolve } from "node:path";
 import Fastify from "fastify";
 import staticFiles from "@fastify/static";
@@ -13,10 +14,12 @@ export async function buildApp(options: {
   secureCookie?: boolean;
   logger?: boolean;
   webRoot?: string;
+  previewAuth?: { username: string; password: string };
   backgroundJobs?: boolean;
   generateCoach?: typeof generate;
 } = {}) {
   const app = Fastify({ logger: options.logger ?? false, bodyLimit: 1024 * 1024 });
+  if (options.previewAuth) requirePreviewAuth(app, options.previewAuth.username, options.previewAuth.password);
   await app.register(rateLimit, { global: false });
   if (options.webRoot) await app.register(staticFiles, { root: resolve(options.webRoot) });
   let db: ReturnType<typeof openDatabase> | undefined;

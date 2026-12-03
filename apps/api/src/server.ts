@@ -5,6 +5,10 @@ const app = await buildApp({
   allowRegistration: process.env.COACH_ALLOW_REGISTRATION === "true",
   secureCookie: process.env.COACH_INSECURE_LOCAL_COOKIE !== "true",
   logger: true,
+  previewAuth: process.env.COACH_PREVIEW_AUTH === "true" ? {
+    username: process.env.COACH_PREVIEW_USERNAME ?? "",
+    password: process.env.COACH_PREVIEW_PASSWORD ?? "",
+  } : undefined,
   webRoot: process.env.COACH_WEB_ROOT,
   backgroundJobs: process.env.COACH_BACKGROUND_JOBS === "true",
 });

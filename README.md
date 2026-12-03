@@ -62,3 +62,7 @@ using pg_restore. Avoid restoring over a running workspace. Before updating the
 application or PostgreSQL, make and verify a fresh backup. Application tables
 are created at startup. Back up and upgrade PostgreSQL separately for major
 database version changes.
+
+The Compose preview requires COACH_PREVIEW_PASSWORD (at least 16 characters)
+and uses COACH_PREVIEW_USERNAME (default preview). Set these as runtime
+secrets in Coolify. Serve the preview via HTTPS.
