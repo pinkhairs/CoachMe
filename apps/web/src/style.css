@@ -314,3 +314,7 @@ article button:has(~ button):not(.soft) {max-width:100%}
 .objective-first-step { font-size: 1rem; margin: 14px 0 }
 
 .onboarding > header[hidden] { display: none }
+
+/* The welcome screen shares the viewport with the guest sign-in row. */
+.onboarding.goal-step { min-height: 0 }
+.onboarding.goal-step .wizard { min-height: min(58dvh, 510px) }
