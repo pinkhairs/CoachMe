@@ -235,3 +235,27 @@ article button:has(~ button):not(.soft) {max-width:100%}
 .account-bar:has(+ div .onboarding) button { background: transparent }
 
 [hidden] > .account-bar, div:has(> .onboarding:not(.goal-step)) > .account-bar { display: none }
+
+.onboarding h1[tabindex="-1"]:focus { outline: none }
+.onboarding footer { position: fixed }
+.onboarding footer .setup-status {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  right: 0;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  color: var(--ink);
+  background: #fde58d;
+  border-radius: 999px;
+  font-weight: 700;
+  padding: 8px 14px;
+}
+.onboarding footer .setup-status:empty { padding: 0 }
+@media (prefers-reduced-motion: no-preference) {
+  .setup-status svg { animation: coach-spark 1.2s ease-in-out infinite alternate }
+  @keyframes coach-spark {
+    from { transform: scale(.8) rotate(-12deg) }
+    to { transform: scale(1.15) rotate(12deg) }
+  }
+}

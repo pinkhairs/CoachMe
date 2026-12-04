@@ -37,7 +37,7 @@ test("account data persists after sign-out and stays isolated", async ({ page })
   await page.getByRole("button", { name: "Delete account" }).click();
   await page.getByLabel("Confirm account deletion with your password").fill(password);
   await page.getByRole("button", { name: "Permanently delete" }).click();
-  await expect(page.getByRole("heading",{name:"What would you love to do?"})).toBeVisible();
+  await expect(page.getByRole("heading",{name:"Meet your coach"})).toBeVisible();
 });
 
 test("visitors start with a goal and can return from sign in", async ({page}) => {

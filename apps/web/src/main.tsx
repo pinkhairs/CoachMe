@@ -73,7 +73,7 @@ function Coach({ id, shared, updateShared, storage, mode, rename }: {
   forecastDate.setDate(Math.min(day, new Date(forecastDate.getFullYear(), forecastDate.getMonth() + 1, 0).getDate()));
   const forecastBy = new Intl.DateTimeFormat(undefined, {month:"long", day:"numeric", year:"numeric"}).format(forecastDate);
   const heading = useRef<HTMLHeadingElement>(null);
-  useEffect(() => { heading.current?.focus(); }, [step,s.question,reviewStep,Boolean(plan)]);
+  useEffect(() => { step > 0 || s.question || plan ? heading.current?.focus({ preventScroll: true }) : undefined; }, [step,s.question,reviewStep,Boolean(plan)]);
   function save(change: Partial<State>) {
     const next = { ...latest.current, ...change };
     try {
@@ -131,11 +131,11 @@ function Coach({ id, shared, updateShared, storage, mode, rename }: {
       ...profile, answers,
       memories: s.useSharedMemory === false ? [] : shared.filter(value => value.trim()),
     };
-    {
+    if (answers.length < 3) {
       const { question, options } = await ask<{ question: string; options?: string[] }>("discover", details);
       if (question) {
         showCustomAnswer(false);
-        save({ answers, question, options, answer: "" });
+        save({ answers, question, options: options?.length ? options : ["No preference"], answer: "" });
         return;
       }
     }
@@ -333,18 +333,18 @@ function Coach({ id, shared, updateShared, storage, mode, rename }: {
           <div className="setup-top">
             <button aria-label="Back" disabled={busy || (!plan && !s.question && step === 0)}
               onClick={backInSetup}>‹</button>
-            <progress aria-label="Setup progress" value={plan ? 4 + reviewStep : s.question ? 3 : step + 1} max={8}/>
+            <progress aria-label="Setup progress" value={plan ? 6 + reviewStep : s.question ? 3 + s.answers.length : step + 1} max={10}/>
           </div>
         </>}
       </header>
       {error && <p role="alert">{error}</p>}
-      {busy && <p role="status" className="coach-status"><Icon name="spark"/>{planning ? "Putting your plan together…" : "Coach is on it…"}</p>}
+
       <fieldset disabled={busy}>
         {!plan && !s.question && (
           <section className="wizard">
-            <small>Meet your coach · {["Goal","Schedule"][step]}</small>
-            <h1 tabIndex={-1} ref={heading}>{["What would you love to do?","How often can you log?"][step]}</h1>
+            <h1 tabIndex={-1} ref={heading}>{["Meet your coach","How often can you log?"][step]}</h1>
             {step===0 && <>
+              <p>Pick a goal. After up to three quick questions, you’ll see a plan and what three months could look like before signing up.</p>
               {goals.map((goal, i) => choice(goal, !customGoal && s.goal === goal, () => {
                 showCustomGoal(false);
                 save({ goal });
@@ -357,8 +357,7 @@ function Coach({ id, shared, updateShared, storage, mode, rename }: {
                 value={s.goal} onChange={e => save({goal:e.target.value})}/></label>}
             </>}
             {step===1 && <><p>Any journal entry counts for that day. You can change this later.</p>{commitment}</>}
-            {step===1 && <small>Your answers help the AI build your coach and forecast.</small>}
-            <footer>
+            <footer><span className="setup-status" role="status">{busy && <><Icon name="spark"/>{planning ? "Putting your plan together…" : "Coach is on it…"}</>}</span>
               <button disabled={!s.goal.trim()} onClick={() => step === 0 ? go(1) : run(() => discover())}>Next →</button>
             </footer>
           </section>
@@ -368,7 +367,7 @@ function Coach({ id, shared, updateShared, storage, mode, rename }: {
             <h1 ref={heading} tabIndex={-1}>{s.question}</h1>
             {s.options?.map(option => choice(option, !customAnswer && s.answer === option, () => {
               showCustomAnswer(false);
-              save({ answer: option });
+              save({ answer: s.answer === option ? "" : option });
             }))}
             {!!s.options?.length && choice("Something else", customAnswer, () => {
               if (!customAnswer) save({ answer: "" });
@@ -380,7 +379,7 @@ function Coach({ id, shared, updateShared, storage, mode, rename }: {
               value={s.answer}
               onChange={(e) => save({ answer: e.target.value })}
             />}
-            <footer><button className="soft" onClick={() => run(() => discover(true))}>Skip</button><button disabled={!s.answer.trim()} onClick={() => run(() => discover())}>Next →</button></footer>
+            <footer><span className="setup-status" role="status">{busy && <><Icon name="spark"/>{planning ? "Putting your plan together…" : "Coach is on it…"}</>}</span><button onClick={() => run(() => discover())}>Next →</button></footer>
           </section>
         )}
         {plan && !s.approved && (
@@ -412,7 +411,7 @@ function Coach({ id, shared, updateShared, storage, mode, rename }: {
               <li key={j.name}><strong>{j.name}</strong><br />{j.fields.join(", ")}</li>
             ))}</ul>}
             {reviewStep === 4 && <p>{s.name} will help you work toward {plan.objective}.</p>}
-            <footer>
+            <footer><span className="setup-status" role="status">{busy && <><Icon name="spark"/>{planning ? "Putting your plan together…" : "Coach is on it…"}</>}</span>
               {stretch && reviewStep === 1 ? <>
                 <button className="soft" onClick={() => setStretch(undefined)}>Keep my plan</button>
                 <button onClick={() => {
