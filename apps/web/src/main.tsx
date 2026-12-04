@@ -19,6 +19,9 @@ const iconPaths = {
   draw: "m4 16 12-12 4 4L8 20l-5 1 1-5zm10-10 4 4",
   cook: "M4 11h16v6a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3zM2 12h2m16 0h2M7 8h10m-7 0V5h4v3",
   book: "M12 6c-3-3-6-3-9-2v15c3-1 6-1 9 2 3-3 6-3 9-2V4c-3-1-6-1-9 2zm0 0v15",
+  home: "m3 10 9-7 9 7v10H3zm7 10v-6h4v6",
+  chart: "M4 4v16h16M8 15l4-5 3 2 5-7",
+  memory: "M5 4h14v13H9l-4 4zm4 5h6m-6 4h4",
   plus: "M12 5v14M5 12h14",
 };
 function Icon({ name }: { name: keyof typeof iconPaths }) {
@@ -350,7 +353,7 @@ function Coach({ id, shared, updateShared, storage, mode, rename }: {
     </ol>
   );
   return (
-    <main className={s.approved ? undefined : "onboarding" + (!plan && !s.question && step === -1 ? " goal-step" : "")}>
+    <main className={s.approved ? "coach-interior" : "onboarding" + (!plan && !s.question && step === -1 ? " goal-step" : "")}>
       <header hidden={!s.approved && !plan && !s.question && step === -1}>
         {s.approved ? <>CoachMe <small>{mode}</small></> : <>
           <div className="setup-top">
@@ -490,14 +493,15 @@ function Coach({ id, shared, updateShared, storage, mode, rename }: {
         {plan && s.approved && !storage.requireAccount && (
           <>
             <h1>{s.goal}</h1>
-            <p>{plan.objective}</p>
-            <nav>
-              {["Today", "Lessons", "Journal", "Progress", "Memory"].map((t) => (
+            <p className="coach-objective">{plan.objective}</p>
+            <nav aria-label="Coach sections">
+              {["Today", "Lessons", "Journal", "Progress", "Memory"].map((t, index) => (
                 <button
                   key={t}
                   aria-pressed={tab === t}
                   onClick={() => show(t)}
                 >
+                  <span className="interior-nav-icon"><Icon name={(["home", "book", "draw", "chart", "memory"] as const)[index]}/></span>
                   {t}
                 </button>
               ))}

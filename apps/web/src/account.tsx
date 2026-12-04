@@ -92,6 +92,7 @@ export function AccountGate({ children }: { children: (storage: CoachStorage, mo
   const [status, setStatus] = useState({ text: "", failed: false });
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [accountOpen, setAccountOpen] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [offline, setOffline] = useState(false);
   const [checking, setChecking] = useState(true);
@@ -239,7 +240,10 @@ export function AccountGate({ children }: { children: (storage: CoachStorage, mo
   </main>}</>;
 
   return <>
-    <aside className="account-bar">
+    <aside className="account-bar signed-in-account">
+      <button className="soft account-toggle" aria-expanded={accountOpen}
+        onClick={() => setAccountOpen(!accountOpen)}>Account</button>
+      <div className="account-actions" data-open={accountOpen}>
       <small>{info.user} · {status.text || "Account workspace"}</small>
       {status.failed && <button disabled={busy} onClick={() => run(() => storage.flush())}>Retry save</button>}
       <button className="soft" onClick={download}>Export data</button>
@@ -257,6 +261,7 @@ export function AccountGate({ children }: { children: (storage: CoachStorage, mo
         <button disabled={busy}>Permanently delete</button>
       </form>}
       {error && <p role="alert">{error}</p>}
+      </div>
     </aside>
     <fieldset disabled={busy}>{children(storage, "Account workspace")}</fieldset>
   </>;
