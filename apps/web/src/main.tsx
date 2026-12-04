@@ -114,6 +114,14 @@ function Coach({ id, shared, updateShared, storage, mode, rename }: {
       wait(false);
     }
   }
+  const forecastKey = (value: string) => value.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+  const seenForecasts = new Set(plan ? [forecastKey(plan.forecast)] : []);
+  const stretchOptions = (plan?.stretchOptions ?? []).filter(option => {
+    const key = forecastKey(option.forecast);
+    if (!key || seenForecasts.has(key)) return false;
+    seenForecasts.add(key);
+    return true;
+  });
   const profile = {
     goal: s.goal,
     coach: s.name,
@@ -421,9 +429,9 @@ function Coach({ id, shared, updateShared, storage, mode, rename }: {
             {reviewStep === 2 && <>
               <p className="forecast-date">By {forecastBy}</p>
               <div className="forecast-result forecast-hero"><strong>{s.goal}</strong><p>{preview?.forecast ?? plan.forecast}</p></div>
-              {!!plan.stretchOptions?.length && <section className="stretch-options">
+              {stretchOptions.length > 0 && <section className="stretch-options">
                 <h2>What if you went bigger?</h2>
-                {plan.stretchOptions.map(option => (
+                {stretchOptions.map(option => (
                   <details name="stretch-forecast" key={option.title}>
                     <summary><span className="choice-icon"><Icon name="spark"/></span><span>{option.title}</span><span className="stretch-chevron" aria-hidden="true"/></summary>
                     <p className="forecast-result">{option.forecast}</p>
