@@ -428,10 +428,10 @@ function Coach({ id, shared, updateShared, storage, mode, rename }: {
             {reviewStep === 0 && plan.firstStep && <p className="objective-first-step">{plan.firstStep}</p>}
             {reviewStep === 2 && <>
               <p className="forecast-date">By {forecastBy}</p>
-              <div className="forecast-result forecast-hero"><strong>{s.goal}</strong><p>{preview?.forecast ?? plan.forecast}</p></div>
+              <div className="forecast-result forecast-hero"><strong>{preview?.title ?? s.goal}</strong><p>{preview?.forecast ?? plan.forecast}</p></div>
               {stretchOptions.length > 0 && <section className="stretch-options">
                 <h2>What if you went bigger?</h2>
-                {stretchOptions.map(option => (
+                {stretchOptions.filter(option => option !== preview).map(option => (
                   <details name="stretch-forecast" key={option.title}>
                     <summary><span className="choice-icon"><Icon name="spark"/></span><span>{option.title}</span><span className="stretch-chevron" aria-hidden="true"/></summary>
                     <p className="forecast-result">{option.forecast}</p>
@@ -463,15 +463,21 @@ function Coach({ id, shared, updateShared, storage, mode, rename }: {
                         ...profile, currentObjective: plan.objective,
                         acceptedApproach: preview.title, targetForecast: preview.forecast,
                       });
-                      selected = { ...revised, journal: plan.journal, forecast: preview.forecast,
+                      selected = { ...revised, journal: plan.journal, forecast: preview.forecast, forecastApproach: preview.title,
                         lessonIds: revised.lessons.map(() => crypto.randomUUID()) };
                     } finally {
                       setPlanning(false);
                     }
                   }
+                  if (storage.requireAccount) {
+                    storage.requireAccount(selected);
+                    return;
+                  }
                   const created = dateKey(new Date());
-                  save({ approved: !storage.requireAccount, created, commitments: [{ from: created, days: s.days }], plan: storage.requireAccount ? selected : { ...selected, forecast: "", milestones: undefined, stretchOptions: undefined } });
-                  storage.requireAccount?.();
+                  save({
+                    approved: true, created, commitments: [{ from: created, days: s.days }],
+                    plan: { ...selected, forecast: "", forecastApproach: undefined, milestones: undefined, stretchOptions: undefined },
+                  });
                 })}>Start now</button>}
             </footer>
             {reviewStep === 0 && <button className="soft" onClick={() => {

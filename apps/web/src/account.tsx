@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState, type ReactNode } from "react";
 import { apiFetch } from "./api";
-import { dateKey, type State, coachKey, coachListKey, sharedMemoryKey } from "./storage";
+import { dateKey, type State, type Plan, coachKey, coachListKey, sharedMemoryKey } from "./storage";
 
 type AccountInfo = { enabled: boolean; registration: boolean; user: string | null };
 type Workspace = {
@@ -10,7 +10,7 @@ type Workspace = {
   selected: string | null;
 };
 
-export type CoachStorage = Pick<Storage, "getItem" | "setItem"> & { requireAccount?: () => void; resumeSetup?: boolean };
+export type CoachStorage = Pick<Storage, "getItem" | "setItem"> & { requireAccount?: (plan: Plan) => void; resumeSetup?: boolean };
 
 async function request<T>(url: string, method = "GET", body?: unknown): Promise<T> {
   const response = await apiFetch(url, method, body);
@@ -99,12 +99,13 @@ export function AccountGate({ children }: { children: (storage: CoachStorage, mo
   const requestInProgress = useRef(false);
 
   const [auth, showAuth] = useState(false);
+  const [setupPlan, setSetupPlan] = useState<Plan>();
   const [guest] = useState(() => {
     const values = new Map<string,string>();
     return {
       getItem: (key:string) => values.get(key) ?? null,
       setItem: (key:string,value:string) => { values.set(key,value); },
-      requireAccount: () => showAuth(true),
+      requireAccount: (plan: Plan) => { setSetupPlan(plan); showAuth(true); },
       reset: () => values.clear(),
     };
   });
@@ -165,17 +166,18 @@ export function AccountGate({ children }: { children: (storage: CoachStorage, mo
     const draft = guest.getItem(coachKey("first"));
     if (draft && !workspace.coaches.length) {
       const state: State = JSON.parse(draft);
-      if (state.plan && state.created) {
+      if (setupPlan) {
         const created = dateKey(new Date());
         state.approved = true;
         state.created = created;
         state.commitments = [{ from: created, days: state.days }];
-        state.plan = { ...state.plan, forecast: "", milestones: undefined, stretchOptions: undefined };
+        state.plan = { ...setupPlan, forecast: "", forecastApproach: undefined, milestones: undefined, stretchOptions: undefined };
       }
       account.setItem(coachKey("first"), JSON.stringify(state));
       account.resumeSetup = true;
     }
     guest.reset();
+    setSetupPlan(undefined);
     showAuth(false);
     setStorage(account);
     setInfo({ ...info!, user });
@@ -205,14 +207,21 @@ export function AccountGate({ children }: { children: (storage: CoachStorage, mo
     <button className="soft" onClick={() => setOffline(true)}>Open local workspace</button>
   </main>;
 
+  const setupDraft = guest.getItem(coachKey("first"));
+  const setupState: State | null = setupDraft ? JSON.parse(setupDraft) : null;
+
   if (!storage) return <>
     <div hidden={auth}>
       <aside className="account-bar"><button className="soft" onClick={()=>showAuth(true)}>Sign in</button></aside>
       {children(guest, "")}
     </div>
     {auth && <main>
-    <button disabled={busy} className="soft" onClick={()=>showAuth(false)}>← Back to setup</button>
-    <h1>Sign in to CoachMe</h1>
+    <button disabled={busy} className="soft" onClick={()=>{ setSetupPlan(undefined); showAuth(false); }}>← Back to setup</button>
+    <h1>{setupPlan ? "Get started" : "Sign in to CoachMe"}</h1>
+    {setupPlan && <div className="forecast-result forecast-hero">
+      <strong>{setupPlan.forecastApproach ?? setupState?.goal}</strong>
+      <p>{setupPlan.forecast}</p>
+    </div>}
     {error && <p role="alert">{error}</p>}
     <form onSubmit={event => {
       event.preventDefault();
