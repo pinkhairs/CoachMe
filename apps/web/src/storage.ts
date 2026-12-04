@@ -1,3 +1,4 @@
+import type { Measurements } from "./baseline";
 export type Entry = { type: string; values: { field: string; value: string }[] };
 export type JournalType = { name: string; fields: string[] };
 export type Plan = {
@@ -24,6 +25,7 @@ export type Lesson = {
 };
 export type State = {
   goal: string;
+  measurements?: Measurements;
   baseline?: Record<string, Record<string, string>>;
   name: string;
   style: string;

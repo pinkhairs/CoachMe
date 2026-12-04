@@ -45,7 +45,15 @@ for (const goal of ["Code Python", "Lose weight"]) {
     if (goal === "Lose weight") await expect(page.getByRole("button",{name:goal})).toHaveAttribute("aria-pressed","true");
     else await expect(page.getByLabel("I want to")).toHaveValue(goal);
     await nextStep.click();
-    if (goal === "Lose weight") await nextStep.click();
+    if (goal === "Lose weight") {
+      await page.getByRole("button", { name: /Current weight/ }).click();
+      await page.getByLabel("lb", { exact: true }).fill("150");
+      await page.getByRole("button", { name: /^Height/ }).click();
+      await page.getByLabel("ft", { exact: true }).fill("5");
+      await page.getByRole("button", { name: /^Gender/ }).click();
+      await page.getByRole("button", { name: "Prefer not to say" }).click();
+      await nextStep.click();
+    }
     await nextStep.click();
     await nextStep.click();
     await expect(page.getByRole("heading", { name: "Your objective" })).toBeVisible();

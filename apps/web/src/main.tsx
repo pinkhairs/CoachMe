@@ -1,3 +1,4 @@
+import { StartingMeasurements } from "./baseline";
 import React, { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "./style.css";
@@ -367,12 +368,8 @@ function Coach({ id, shared, updateShared, storage, mode, rename }: {
               {customGoal && <label>I want to<input placeholder="Describe your goal"
                 value={s.goal} onChange={e => save({goal:e.target.value})}/></label>}
             </>}
-            {step === 1 && (s.goal === "Lose weight" ? <>
-              {["Current weight", "Height", "Gender"].map(label => <label key={label}>{label}
-                <input placeholder={label === "Current weight" ? "e.g. 150 lb or 68 kg" : label === "Height" ? "e.g. 5 ft 2 in or 157 cm" : "Optional"} value={s.baseline?.[s.goal]?.[label] ?? ""}
-                  onChange={e => save({ baseline: { ...s.baseline, [s.goal]: { ...s.baseline?.[s.goal], [label]: e.target.value } } })}/>
-              </label>)}
-            </> : (s.goal === "Learn guitar" ? ["Brand new", "I know a few chords", "I can play some songs"] :
+            {step === 1 && (s.goal === "Lose weight" ? <StartingMeasurements value={s.measurements}
+              onChange={measurements => save({ measurements })}/> : (s.goal === "Learn guitar" ? ["Brand new", "I know a few chords", "I can play some songs"] :
               ["Brand new", "I’ve tried it a few times", "I do this regularly"]).map(level =>
                 choice(level, s.baseline?.[s.goal]?.Experience === level, () => save({
                   baseline: { ...s.baseline, [s.goal]: { Experience: level } },
@@ -383,7 +380,7 @@ function Coach({ id, shared, updateShared, storage, mode, rename }: {
               return choice(days === 1 ? "1 day" : `${days} days`, s.days === days, () => save({ days }));
             })}
             <footer><span className="setup-status" role="status">{busy && <><Icon name="spark"/>{planning ? "Putting your plan together…" : "Coach is on it…"}</>}</span>
-              <button disabled={step === 0 && !s.goal.trim()} onClick={() => step < 2 ? go(step === 0 && !goals.includes(s.goal) ? 2 : step + 1) : run(() => discover())}>{step === -1 ? "Get started" : "Next →"}</button>
+              <button disabled={(step === 0 && !s.goal.trim()) || (step === 1 && (s.goal === "Lose weight" ? !s.measurements : !s.baseline?.[s.goal]?.Experience))} onClick={() => step < 2 ? go(step === 0 && !goals.includes(s.goal) ? 2 : step + 1) : run(() => discover())}>{step === -1 ? "Get started" : "Next →"}</button>
             </footer>
           </section>
         )}
