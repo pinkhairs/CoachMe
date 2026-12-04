@@ -42,8 +42,9 @@ function Coach({ id, shared, updateShared, storage, mode, rename }: {
   const [reviewIssue, setReviewIssue] = useState(false);
   const [reviewAttempt, retryReview] = useState(0);
   const [step, go] = useState(storage.resumeSetup && s.goal.trim() ? 3 : 0);
+  const [reviewStep, setReviewStep] = useState(0);
   const heading = useRef<HTMLHeadingElement>(null);
-  useEffect(() => { heading.current?.focus(); }, [step,s.question]);
+  useEffect(() => { heading.current?.focus(); }, [step,s.question,reviewStep,Boolean(plan)]);
   function save(change: Partial<State>) {
     const next = { ...latest.current, ...change };
     try {
@@ -272,7 +273,7 @@ function Coach({ id, shared, updateShared, storage, mode, rename }: {
     </ol>
   );
   return (
-    <main>
+    <main className={s.approved ? undefined : "onboarding"}>
       <header>
         CoachMe <small>{mode}</small>
       </header>
@@ -300,7 +301,7 @@ function Coach({ id, shared, updateShared, storage, mode, rename }: {
           </section>
         )}
         {s.question && (
-          <>
+          <section className="wizard interview">
             <small>{s.goal}</small>
             <h1 ref={heading} tabIndex={-1}>{s.question}</h1>
             <textarea
@@ -308,65 +309,42 @@ function Coach({ id, shared, updateShared, storage, mode, rename }: {
               value={s.answer}
               onChange={(e) => save({ answer: e.target.value })}
             />
-            <button onClick={() => run(() => discover())}>Next →</button>
-            <button
-              className="soft"
-              onClick={() => run(() => discover(false, true))}
-            >
-              Skip
-            </button>
+            <footer><button className="soft" onClick={() => run(() => discover(false, true))}>Skip</button><button onClick={() => run(() => discover())}>Next →</button></footer>
             <button className="soft" onClick={() => run(() => discover(true))}>
               Review my coach now
             </button>
-          </>
+          </section>
         )}
         {plan && !s.approved && (
-          <>
-            <h1>{s.goal}</h1>
-            <label>
-              Objective
-              <textarea
-                value={plan.objective}
-                onChange={(e) =>
-                  save({ plan: { ...plan, objective: e.target.value } })
-                }
-              />
-            </label>
-            <article>
-              <h2>Three months from starting</h2>
-              <p>
-                If you log {s.days} days a week, here’s what looks possible.
-              </p>
-              {plan.forecast}
-            </article>
-            <h2>Your lessons</h2>
-            {curriculum}
-            <h2>Your journal</h2>
-            {plan.journal.map((j) => (
-              <p key={j.name}>
-                {j.name} · {j.fields.join(", ")}
-              </p>
-            ))}
-            <button
-              disabled={!plan.objective.trim()}
-              onClick={() =>
-                save({
-                  approved: true,
-                  created: dateKey(new Date()),
-                  commitments: [{ from: dateKey(new Date()), days: s.days }],
-                  plan: { ...plan, forecast: "" },
-                })
-              }
-            >
-              Approve and start
-            </button>
-            <button
-              className="soft"
-              onClick={() => save({ plan: undefined, answers: [] })}
-            >
-              Start setup again
-            </button>
-          </>
+          <section className="wizard">
+            <small>{s.goal} · Plan review {reviewStep + 1} of 5</small>
+            <progress aria-label="Plan review" value={reviewStep + 1} max={5} />
+            <h1 ref={heading} tabIndex={-1}>{["Your objective", "Three months from starting", "Your lessons", "Your journal", "Ready to meet your coach?"][reviewStep]}</h1>
+            {reviewStep === 0 && <label>Objective<textarea value={plan.objective}
+              onChange={e => save({ plan: { ...plan, objective: e.target.value } })} /></label>}
+            {reviewStep === 1 && <>
+              <p className="forecast-condition">If you log <strong>{s.days} days a week</strong>, here’s what could be possible three months after you start.</p>
+              <p className="forecast-result">{plan.forecast}</p>
+              <small>Your progress will depend on what you practice and what changes along the way.</small>
+            </>}
+            {reviewStep === 2 && curriculum}
+            {reviewStep === 3 && <ul>{plan.journal.map(j => (
+              <li key={j.name}><strong>{j.name}</strong><br />{j.fields.join(", ")}</li>
+            ))}</ul>}
+            {reviewStep === 4 && <p>{s.name} will help you work toward {plan.objective}.</p>}
+            <footer>
+              {reviewStep > 0 && <button className="soft" onClick={() => setReviewStep(reviewStep - 1)}>Back</button>}
+              {reviewStep < 4 ? <button disabled={!plan.objective.trim()} onClick={() => setReviewStep(reviewStep + 1)}>Next →</button> :
+                <button onClick={() => {
+                  const created = dateKey(new Date());
+                  save({ approved: true, created, commitments: [{ from: created, days: s.days }], plan: { ...plan, forecast: "" } });
+                }}>Approve and start</button>}
+            </footer>
+            {reviewStep === 0 && <button className="soft" onClick={() => {
+              setReviewStep(0);
+              save({ plan: undefined, answers: [] });
+            }}>Start setup again</button>}
+          </section>
         )}
         {plan && s.approved && (
           <>

@@ -128,3 +128,55 @@ article button:has(~ button):not(.soft) {max-width:100%}
   fieldset>nav {position:absolute;right:calc(100% + 30px);top:0;width:150px;flex-direction:column}
   nav button {text-align:left;padding-left:20px}
 }
+
+:root {
+  --ink: #191912;
+  --pine: #203aae;
+  --mist: #dce5ff;
+  --paper: #fffaf0;
+  --line: #897e59;
+}
+.onboarding {
+  min-height: 100dvh;
+  max-width: 580px;
+}
+.onboarding header {
+  font-style: italic;
+  color: var(--pine);
+}
+.onboarding .wizard {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  padding: 20px 0 0;
+}
+.onboarding .wizard::before { content: none }
+.onboarding .wizard > small { display: block }
+.onboarding .wizard > button[aria-pressed] {
+  display: block;
+  width: 100%;
+  text-align: left;
+  border-radius: 14px;
+  margin: 8px 0;
+}
+.onboarding footer {
+  background: var(--paper);
+  border-top: 1px solid #e7ddc4;
+  margin-top: 24px;
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(100% - 44px, 536px);
+  z-index: 1;
+  padding-bottom: max(12px, env(safe-area-inset-bottom));
+}
+.onboarding { padding-bottom: calc(118px + env(safe-area-inset-bottom)) }
+.onboarding:has(input:focus, textarea:focus) footer {
+  position: static;
+  width: 100%;
+  transform: none;
+}
+.onboarding progress { width: 100%; accent-color: var(--pine) }
+.forecast-condition, .forecast-result { padding: 18px; border-radius: 16px }
+.forecast-condition { background: #fde58d }
+.forecast-result { background: #dce5ff; font-size: 1.25rem }

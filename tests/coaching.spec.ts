@@ -41,8 +41,12 @@ for (const goal of ["Code Python", "Lose weight"]) {
     await expect(page.getByLabel("I want to")).toHaveValue(goal);
     for(let step=0;step<4;step++) await nextStep.click();
     await page.getByRole("button", { name: "Skip", exact: true }).click();
+    await nextStep.click();
     await expect(page.getByText("Three months from starting")).toBeVisible();
+    await nextStep.click();
     await page.getByRole("button", { name: "Move up" }).last().click();
+    await nextStep.click();
+    await nextStep.click();
     await page.getByRole("button", { name: "Approve and start" }).click();
     await expect(page.getByText("Three months from starting")).toHaveCount(0);
     await page.getByRole("button", { name: "Begin lesson" }).click();
