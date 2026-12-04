@@ -347,7 +347,11 @@ function Coach({ id, shared, updateShared, storage, mode, rename }: {
         {!plan && !s.question && (
           <section className="wizard">
             <h1 tabIndex={-1} ref={heading}>{step === -1 ? "Meet your coach" : step === 0 ? "What would you love to do?" : "How many days a week can you log?"}</h1>
-            {step === -1 && <p>Whatever you’ve tried before, start with where you are today. Pick a goal, tap through up to three questions, and see a plan and three-month forecast before signing up.</p>}
+            {step === -1 && <ul className="welcome-list">
+                <li><Icon name="heart"/> Pick a goal you care about</li>
+                <li><Icon name="spark"/> Tap through up to 3 quick questions</li>
+                <li><Icon name="book"/> See your plan and 3-month forecast before signup</li>
+              </ul>}
             {step===0 && <>
               {goals.map((goal, i) => choice(goal, !customGoal && s.goal === goal, () => {
                 showCustomGoal(false);
@@ -393,16 +397,16 @@ function Coach({ id, shared, updateShared, storage, mode, rename }: {
           <section className="wizard">
             
             <h1 ref={heading} tabIndex={-1}>{["Your objective", "Three months from starting", "Your lessons", "Your journal", "Ready to meet your coach?"][reviewStep]}</h1>
-            {reviewStep === 0 && <label>Objective<textarea value={plan.objective}
+            {reviewStep === 0 && <label><textarea aria-label="Objective" rows={5} value={plan.objective}
               onChange={e => save({ plan: { ...plan, objective: e.target.value } })} /></label>}
             {reviewStep === 1 && <>
               <p className="forecast-date">By {forecastBy}</p>
-              <p className="forecast-result">{plan.forecast}</p>
+              <div className="forecast-result forecast-hero"><strong>{s.goal}</strong><p>{plan.forecast}</p></div>
               {!!plan.stretchOptions?.length && <section className="stretch-options">
                 <h2>What if you went bigger?</h2>
                 {plan.stretchOptions.map(option => (
-                  <details key={option.title}>
-                    <summary>{option.title}</summary>
+                  <details name="stretch-forecast" key={option.title}>
+                    <summary><span className="choice-icon"><Icon name="spark"/></span><span>{option.title}</span><span className="stretch-chevron" aria-hidden="true"/></summary>
                     <p className="forecast-result">{option.forecast}</p>
                     <button className="soft" onClick={() => run(async () => {
                       setPlanning(true);
