@@ -347,11 +347,11 @@ function Coach({ id, shared, updateShared, storage, mode, rename }: {
         {!plan && !s.question && (
           <section className="wizard">
             <h1 tabIndex={-1} ref={heading}>{step === -1 ? "Meet your coach" : step === 0 ? "What would you love to do?" : "How many days a week can you log?"}</h1>
-            {step === -1 && <ul className="welcome-list">
+            {step === -1 && <><p>Whatever you’ve tried before, start with where you are today.</p><ul className="welcome-list">
                 <li><Icon name="heart"/> Pick a goal you care about</li>
                 <li><Icon name="spark"/> Tap through up to 3 quick questions</li>
-                <li><Icon name="book"/> See your plan and 3-month forecast before signup</li>
-              </ul>}
+                <li><Icon name="book"/> See your 3-month forecast</li>
+              </ul></>}
             {step===0 && <>
               {goals.map((goal, i) => choice(goal, !customGoal && s.goal === goal, () => {
                 showCustomGoal(false);
@@ -396,7 +396,7 @@ function Coach({ id, shared, updateShared, storage, mode, rename }: {
         {plan && !s.approved && (
           <section className="wizard">
             
-            <h1 ref={heading} tabIndex={-1}>{["Your objective", "Three months from starting", "Your lessons", "Your journal", "Ready to meet your coach?"][reviewStep]}</h1>
+            <h1 ref={heading} tabIndex={-1}>{["Your objective", "What you can expect", "Your lessons", "Your journal", "Ready to meet your coach?"][reviewStep]}</h1>
             {reviewStep === 0 && <label><textarea aria-label="Objective" rows={5} value={plan.objective}
               onChange={e => save({ plan: { ...plan, objective: e.target.value } })} /></label>}
             {reviewStep === 1 && <>
@@ -424,6 +424,7 @@ function Coach({ id, shared, updateShared, storage, mode, rename }: {
                     })}>Try this version</button>
                   </details>
                 ))}
+                <p style={{ textAlign: "center" }}><em>Your coach will be with you on every step.</em></p>
               </section>}
             </>}
             {reviewStep === 2 && curriculum}
