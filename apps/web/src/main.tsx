@@ -41,6 +41,9 @@ function Coach({ id, shared, updateShared, storage, mode, rename }: {
   const { plan, active, draft } = s;
   const [reviewIssue, setReviewIssue] = useState(false);
   const [reviewAttempt, retryReview] = useState(0);
+  const [step, go] = useState(0);
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => { heading.current?.focus(); }, [step,s.question]);
   function save(change: Partial<State>) {
     const next = { ...latest.current, ...change };
     try {
@@ -276,66 +279,35 @@ function Coach({ id, shared, updateShared, storage, mode, rename }: {
       {busy && <p role="status">Your coach is thinking…</p>}
       <fieldset disabled={busy}>
         {!plan && !s.question && (
-          <>
-            <h1>What’s your goal?</h1>
-            <label>
-              I want to
-              <input
-                placeholder="Learn guitar"
-                value={s.goal}
-                onChange={(e) => save({ goal: e.target.value })}
-              />
-            </label>
-            <button
-              className="soft"
-              onClick={() => save({ goal: "Lose weight" })}
-            >
-              Lose weight
-            </button>
-            <label>
-              Coach name
-              <input
-                value={s.name}
-                onChange={(e) => save({ name: e.target.value })}
-              />
-            </label>
-            {commitment}
-            <label>
-              Writing preferences (optional)
-              <input
-                value={s.style}
-                onChange={(e) => save({ style: e.target.value })}
-              />
-            </label>
-            <p>
-              Coaching requests send relevant answers and
-              recent entries to the configured AI provider.
-            </p>
-            <button
-              disabled={!s.goal.trim() || !s.name.trim()}
-              onClick={() => run(() => discover())}
-            >
-              Continue
-            </button>
-            <button
-              disabled={!s.goal.trim() || !s.name.trim()}
-              className="soft"
-              onClick={() => run(() => discover(true))}
-            >
-              Build with these details
-            </button>
-          </>
+          <section className="wizard">
+            <small>Meet your coach · {["Goal","Schedule","Voice","Name"][step]}</small>
+            <h1 tabIndex={-1} ref={heading}>{["What would you love to do?","How often can you log?","How should I write to you?","What should you call me?"][step]}</h1>
+            {step===0 && <>
+              <label>I want to<input placeholder="Describe any goal" value={s.goal} onChange={e=>save({goal:e.target.value})}/></label>
+              {["Lose weight","Learn guitar","Code Python"].map(goal=><button key={goal} aria-pressed={goal===s.goal} onClick={()=>save({goal})}>{goal}</button>)}
+            </>}
+            {step===1 && <><p>Any journal entry counts for that day. You can change this later.</p>{commitment}</>}
+            {step===2 && <label>Writing preferences (optional)<textarea placeholder="Short explanations, lots of examples…" value={s.style} onChange={e=>save({style:e.target.value})}/></label>}
+            {step===3 && <><label>Coach name<input value={s.name} onChange={e=>save({name:e.target.value})}/></label>
+              <p>Next, I’ll ask a few questions about your goal. You can skip any question and review your plan before starting.</p>
+              <small>Coaching requests send relevant answers and recent entries to the configured AI provider.</small></>}
+            <footer>
+              {step>0 && <button className="soft" onClick={()=>go(step-1)}>Back</button>}
+              <button disabled={!s.goal.trim() || (step===3 && !s.name.trim())} onClick={()=>step<3?go(step+1):run(()=>discover())}>Next →</button>
+            </footer>
+            {step===3 && <button className="soft" disabled={!s.name.trim()} onClick={()=>run(()=>discover(true))}>Skip interview and draft my plan</button>}
+          </section>
         )}
         {s.question && (
           <>
             <small>{s.goal}</small>
-            <h1>{s.question}</h1>
+            <h1 ref={heading} tabIndex={-1}>{s.question}</h1>
             <textarea
               aria-label="Your answer"
               value={s.answer}
               onChange={(e) => save({ answer: e.target.value })}
             />
-            <button onClick={() => run(() => discover())}>Continue</button>
+            <button onClick={() => run(() => discover())}>Next →</button>
             <button
               className="soft"
               onClick={() => run(() => discover(false, true))}
@@ -424,7 +396,7 @@ function Coach({ id, shared, updateShared, storage, mode, rename }: {
             {tab === "Today" &&
               (!active ? (
                 <article>
-                  <small>{s.name}</small>
+                  <small>Today with {s.name} · {s.done.length} completed</small>
                   {s.practiceNote && <p>{s.practiceNote}</p>}
                   {reviewIssue && <button className="soft" onClick={() => retryReview(attempt => attempt + 1)}>Retry progress review</button>}
                   <h2>{next?.title ?? "All lessons complete"}</h2>
@@ -435,11 +407,11 @@ function Coach({ id, shared, updateShared, storage, mode, rename }: {
               ) : (
                 <>
                   <article>
-                    <h2>{active.topic}</h2>
+                    <small>Today’s lesson</small><h2>{active.topic}</h2>
                     <p>{active.reading}</p>
                   </article>
                   {active.messages.map((m, i) => (
-                    <p key={i}>
+                    <p className={i%2?"reply":"reply mine"} key={i}>
                       <strong>{i % 2 ? s.name : "You"}</strong>
                       <br />
                       {m}

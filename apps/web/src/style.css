@@ -97,3 +97,34 @@ li {
 }
 .coach-picker{max-width:660px;margin:auto;padding:0 22px;display:flex;align-items:end;gap:12px}.coach-picker label{flex:1}.coach-picker button{margin-bottom:12px}.check{display:inline;width:auto;margin-right:6px}
 .account-bar{max-width:660px;margin:auto;padding:12px 22px 0}.account-bar button{font-size:14px;padding:8px}
+
+:root {
+  --ink:#212e29;
+  --pine:#175843;
+  --mist:#e8f1ea;
+  --paper:#faf9f4;
+  --line:#d9dfd7;
+}
+body {background:var(--paper);color:var(--ink)}
+header {color:var(--pine);border:0}
+h1 {font-size:clamp(34px,6vw,48px);letter-spacing:-.035em}
+h2 {margin:12px 0;line-height:1.22}
+button {background:var(--pine);border-radius:24px;padding:12px 19px;font-weight:600;min-height:46px}
+button.soft,button[aria-pressed=false] {background:var(--mist);color:var(--pine)}
+:focus-visible {outline:3px solid #ac4821;outline-offset:3px}
+input,textarea,select {border-color:#79877d;min-width:0}
+article,.wizard {background:white;border:1px solid var(--line);border-radius:24px;padding:clamp(18px,4vw,36px);box-shadow:0 8px 30px #203e2410}
+.wizard:before {content:"";display:block;width:100%;height:92px;margin-bottom:24px;border-radius:15px;background:radial-gradient(ellipse 75% 95% at 14% 140%,#185743 99%,transparent 100%),radial-gradient(ellipse 73% 100% at 92% 118%,#94b69a 99%,transparent 100%),radial-gradient(circle at 65% 47%,#eb663b 28px,transparent 29px),#fff0cf}
+.wizard small,article small {color:var(--pine);font-weight:650}
+footer {display:flex;position:sticky;bottom:0;background:white;padding:16px 0 max(8px,env(safe-area-inset-bottom))}
+footer button:last-child {flex:1}
+nav {display:flex;flex-wrap:wrap;gap:4px}
+nav button {font-size:14px;padding:9px;margin:0}
+.reply {background:white;padding:16px;border-radius:18px;margin-right:10%}
+.reply.mine {background:var(--mist);margin:16px 0 16px 10%}
+article button:has(~ button):not(.soft) {max-width:100%}
+@media(min-width:1024px){
+  fieldset:has(>nav){position:relative}
+  fieldset>nav {position:absolute;right:calc(100% + 30px);top:0;width:150px;flex-direction:column}
+  nav button {text-align:left;padding-left:20px}
+}
