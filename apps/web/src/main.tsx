@@ -42,6 +42,15 @@ function Coach({ id, shared, updateShared, storage, mode, rename }: {
   const [reviewIssue, setReviewIssue] = useState(false);
   const [reviewAttempt, retryReview] = useState(0);
   const [step, go] = useState(storage.resumeSetup && s.goal.trim() ? 3 : 0);
+  const goals = ["Lose weight", "Learn guitar", "Code Python"];
+  const [customGoal, showCustomGoal] = useState(Boolean(s.goal && !goals.includes(s.goal)));
+  const [customAnswer, showCustomAnswer] = useState(false);
+  const choice = (label: string, selected: boolean, action: () => void, icon?: string) => (
+    <button key={label} className="choice-row" aria-pressed={selected} onClick={action}>
+      {icon && <span aria-hidden="true" className="choice-icon">{icon}</span>}
+      {label}<span aria-hidden="true" className="choice-mark">{selected ? "✓" : ""}</span>
+    </button>
+  );
   const [reviewStep, setReviewStep] = useState(0);
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => { heading.current?.focus(); }, [step,s.question,reviewStep,Boolean(plan)]);
@@ -103,9 +112,10 @@ function Coach({ id, shared, updateShared, storage, mode, rename }: {
       memories: s.useSharedMemory === false ? [] : shared.filter(value => value.trim()),
     };
     if (!finish) {
-      const { question } = await ask<{ question: string }>("discover", details);
+      const { question, options } = await ask<{ question: string; options?: string[] }>("discover", details);
       if (question) {
-        save({ answers, question, answer: "" });
+        showCustomAnswer(false);
+        save({ answers, question, options, answer: "" });
         return;
       }
     }
@@ -275,7 +285,13 @@ function Coach({ id, shared, updateShared, storage, mode, rename }: {
   return (
     <main className={s.approved ? undefined : "onboarding"}>
       <header>
-        CoachMe <small>{mode}</small>
+        {s.approved ? <>CoachMe <small>{mode}</small></> : <>
+          <div className="setup-top">
+            <button aria-label="Back" disabled={busy || (plan ? reviewStep===0 : Boolean(s.question) || step===0)}
+              onClick={() => plan ? setReviewStep(reviewStep-1) : go(step-1)}>‹</button>
+            <progress aria-label="Setup progress" value={plan ? 5 + reviewStep : s.question ? 4 : step + 1} max={9}/>
+          </div>
+        </>}
       </header>
       {error && <p role="alert">{error}</p>}
       {busy && <p role="status">Your coach is thinking…</p>}
@@ -285,8 +301,16 @@ function Coach({ id, shared, updateShared, storage, mode, rename }: {
             <small>Meet your coach · {["Goal","Schedule","Voice","Name"][step]}</small>
             <h1 tabIndex={-1} ref={heading}>{["What would you love to do?","How often can you log?","How should I write to you?","What should you call me?"][step]}</h1>
             {step===0 && <>
-              <label>I want to<input placeholder="Describe any goal" value={s.goal} onChange={e=>save({goal:e.target.value})}/></label>
-              {["Lose weight","Learn guitar","Code Python"].map(goal=><button key={goal} aria-pressed={goal===s.goal} onClick={()=>save({goal})}>{goal}</button>)}
+              {goals.map((goal, i) => choice(goal, !customGoal && s.goal === goal, () => {
+                showCustomGoal(false);
+                save({ goal });
+              }, ["♥", "♫", "⌘"][i]))}
+              {choice("Something else", customGoal, () => {
+                if (!customGoal) save({ goal: "" });
+                showCustomGoal(true);
+              }, "+")}
+              {customGoal && <label>I want to<input placeholder="Describe your goal"
+                value={s.goal} onChange={e => save({goal:e.target.value})}/></label>}
             </>}
             {step===1 && <><p>Any journal entry counts for that day. You can change this later.</p>{commitment}</>}
             {step===2 && <label>Writing preferences (optional)<textarea placeholder="Short explanations, lots of examples…" value={s.style} onChange={e=>save({style:e.target.value})}/></label>}
@@ -294,7 +318,6 @@ function Coach({ id, shared, updateShared, storage, mode, rename }: {
               <p>{storage.requireAccount ? "Sign in or create an account next to save your setup. " : ""}I’ll ask a few questions about your goal. You can skip any question and review your plan before starting.</p>
               <small>Coaching requests send relevant answers and recent entries to the configured AI provider.</small></>}
             <footer>
-              {step>0 && <button className="soft" onClick={()=>go(step-1)}>Back</button>}
               <button disabled={!s.goal.trim() || (step===3 && !s.name.trim())} onClick={()=>step<3?go(step+1):run(()=>discover())}>Next →</button>
             </footer>
             {step===3 && !storage.requireAccount && <button className="soft" disabled={!s.name.trim()} onClick={()=>run(()=>discover(true))}>Skip interview and draft my plan</button>}
@@ -304,12 +327,20 @@ function Coach({ id, shared, updateShared, storage, mode, rename }: {
           <section className="wizard interview">
             <small>{s.goal}</small>
             <h1 ref={heading} tabIndex={-1}>{s.question}</h1>
-            <textarea
+            {s.options?.map(option => choice(option, !customAnswer && s.answer === option, () => {
+              showCustomAnswer(false);
+              save({ answer: option });
+            }))}
+            {!!s.options?.length && choice("Something else", customAnswer, () => {
+              if (!customAnswer) save({ answer: "" });
+              showCustomAnswer(true);
+            })}
+            {(!s.options?.length || customAnswer) && <textarea
               aria-label="Your answer"
               value={s.answer}
               onChange={(e) => save({ answer: e.target.value })}
-            />
-            <footer><button className="soft" onClick={() => run(() => discover(false, true))}>Skip</button><button onClick={() => run(() => discover())}>Next →</button></footer>
+            />}
+            <footer><button className="soft" onClick={() => run(() => discover(false, true))}>Skip</button><button disabled={!s.answer.trim()} onClick={() => run(() => discover())}>Next →</button></footer>
             <button className="soft" onClick={() => run(() => discover(true))}>
               Review my coach now
             </button>
@@ -318,13 +349,13 @@ function Coach({ id, shared, updateShared, storage, mode, rename }: {
         {plan && !s.approved && (
           <section className="wizard">
             <small>{s.goal} · Plan review {reviewStep + 1} of 5</small>
-            <progress aria-label="Plan review" value={reviewStep + 1} max={5} />
             <h1 ref={heading} tabIndex={-1}>{["Your objective", "Three months from starting", "Your lessons", "Your journal", "Ready to meet your coach?"][reviewStep]}</h1>
             {reviewStep === 0 && <label>Objective<textarea value={plan.objective}
               onChange={e => save({ plan: { ...plan, objective: e.target.value } })} /></label>}
             {reviewStep === 1 && <>
-              <p className="forecast-condition">If you log <strong>{s.days} days a week</strong>, here’s what could be possible three months after you start.</p>
               <p className="forecast-result">{plan.forecast}</p>
+              <p className="forecast-condition">If you log <strong>{s.days} days a week</strong>, here’s what could be possible three months after you start.</p>
+              {!!plan.milestones?.length && <ol className="forecast-timeline">{plan.milestones.map((milestone, index) => <li key={index}><strong>Month {index + 1}</strong><br/>{milestone}</li>)}</ol>}
               <small>Your progress will depend on what you practice and what changes along the way.</small>
             </>}
             {reviewStep === 2 && curriculum}
@@ -333,11 +364,10 @@ function Coach({ id, shared, updateShared, storage, mode, rename }: {
             ))}</ul>}
             {reviewStep === 4 && <p>{s.name} will help you work toward {plan.objective}.</p>}
             <footer>
-              {reviewStep > 0 && <button className="soft" onClick={() => setReviewStep(reviewStep - 1)}>Back</button>}
               {reviewStep < 4 ? <button disabled={!plan.objective.trim()} onClick={() => setReviewStep(reviewStep + 1)}>Next →</button> :
                 <button onClick={() => {
                   const created = dateKey(new Date());
-                  save({ approved: true, created, commitments: [{ from: created, days: s.days }], plan: { ...plan, forecast: "" } });
+                  save({ approved: true, created, commitments: [{ from: created, days: s.days }], plan: { ...plan, forecast: "", milestones: undefined } });
                 }}>Approve and start</button>}
             </footer>
             {reviewStep === 0 && <button className="soft" onClick={() => {

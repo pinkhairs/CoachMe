@@ -6,10 +6,11 @@ const text = z.string().trim().min(1);
 const list = z.array(text).min(1);
 const uniqueList = list.refine(values => new Set(values.map(value => value.toLowerCase())).size === values.length);
 export const workflows = {
-  discover: z.object({ question: z.string() }),
+  discover: z.object({ question: z.string(), options: z.array(text).max(4).optional() }),
   plan: z.object({
     objective: text,
     forecast: text,
+    milestones: z.array(text).max(3).optional(),
     lessons: uniqueList,
     journal: z.array(z.object({ name: text, fields: uniqueList })).min(1)
       .refine(types => new Set(types.map(type => type.name.toLowerCase())).size === types.length),

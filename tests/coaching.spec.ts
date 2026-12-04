@@ -34,11 +34,15 @@ for (const goal of ["Code Python", "Lose weight"]) {
     await page.route("**/api/account", route => route.fulfill({ json: { enabled: false, registration: false, user: null } }));
     await page.goto("/");
     if (goal === "Lose weight") await page.getByRole("button", { name: goal }).click();
-    else await page.getByLabel("I want to").fill(goal);
+    else {
+      await page.getByRole("button",{name:"Something else",exact:true}).click();
+      await page.getByLabel("I want to").fill(goal);
+    }
     const nextStep = page.getByRole("button", { name: "Next →" });
     await nextStep.click();
     await page.getByRole("button", {name:"Back",exact:true}).click();
-    await expect(page.getByLabel("I want to")).toHaveValue(goal);
+    if (goal === "Lose weight") await expect(page.getByRole("button",{name:goal})).toHaveAttribute("aria-pressed","true");
+    else await expect(page.getByLabel("I want to")).toHaveValue(goal);
     for(let step=0;step<4;step++) await nextStep.click();
     await page.getByRole("button", { name: "Skip", exact: true }).click();
     await nextStep.click();

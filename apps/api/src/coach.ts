@@ -2,8 +2,8 @@ import { requestSchema, parseResult } from "@coachme/contracts";
 
 const instructions = {
   discover:
-    "Return {question:string}. Ask one useful new wizard question informed by prior answers. Respect skips. Return an empty question when enough is known.",
-  plan: "Return {objective:string,forecast:string,lessons:string[],journal:[{name:string,fields:string[]}]}. Personalize ordered lesson titles and useful log types. Forecast plausible progress three months from creation conditional on logging days per week. Acknowledge unknowns. Never promise outcomes.",
+    "Return {question:string,options?:string[]}. Offer two to four short, distinct responses when useful. Omit options for open-ended questions. Ask one useful new wizard question informed by prior answers. Respect skips. Return an empty question when enough is known.",
+  plan: "Return {objective:string,forecast:string,milestones?:string[],lessons:string[],journal:[{name:string,fields:string[]}]}. Personalize ordered lesson titles and useful log types. Forecast plausible progress three months from creation conditional on logging days per week. Summarize the possible outcome in one sentence and give three plausible checkpoints, one for each month. Omit checkpoints if the starting point is too uncertain. Acknowledge unknowns. Never promise outcomes.",
   teach:
     "Return {reading:string,question:string,choices:string[],correct:number,hint:string,suggestions:string[]}. Teach the selected topic with a worked example and one understanding check. Correct is the zero-based answer index. Use the current order. Explain missing prerequisites in place and reference only concepts in completed lessons. Use any recent practice note to adjust difficulty. Adapt to prior results and logs.",
   chat: "Return {answer:string,suggestions:string[]}. Answer the latest message, help solve the problem and suggest short follow-up questions.",
