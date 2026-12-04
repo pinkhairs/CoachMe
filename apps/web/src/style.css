@@ -221,3 +221,17 @@ article button:has(~ button):not(.soft) {max-width:100%}
 .onboarding footer button:disabled { background: #dfddd4; color: #51504b; opacity: 1 }
 .forecast-result { font: 28px/1.18 Georgia, serif }
 .forecast-timeline { padding-left: 22px; border-left: 3px solid var(--pine); list-style: none }
+
+.coach-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--pine);
+  font-weight: 650;
+  margin: 10px 0 0;
+}
+.forecast-date { color: var(--pine); font-weight: 700 }
+.account-bar:has(+ div .onboarding) { padding-top: 4px; text-align: right }
+.account-bar:has(+ div .onboarding) button { background: transparent }
+
+[hidden] > .account-bar, div:has(> .onboarding:not(.goal-step)) > .account-bar { display: none }

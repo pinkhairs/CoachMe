@@ -7,6 +7,17 @@ import { AccountGate, type CoachStorage } from "./account";
 import { JournalTypes } from "./journal-types";
 import { coachKey, coachListKey, dateKey, initial, readLocal, sharedMemoryKey, type Entry, type JournalType, type Lesson, type Plan, type State } from "./storage";
 
+const iconPaths = {
+  spark: "M12 2l2.5 7.5L22 12l-7.5 2.5L12 22l-2.5-7.5L2 12l7.5-2.5z",
+  heart: "M12 21S3 15 3 8a4.5 4.5 0 019-1 4.5 4.5 0 019 1c0 7-9 13-9 13z",
+  music: "M9 18V5l11-2v13M9 18a3 2 0 11-6 0 3 2 0 016 0zm11-2a3 2 0 11-6 0 3 2 0 016 0z",
+  code: "m8 6-6 6 6 6m8-12 6 6-6 6m-3-14-2 16",
+  plus: "M12 5v14M5 12h14",
+};
+function Icon({ name }: { name: keyof typeof iconPaths }) {
+  return <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={iconPaths[name]} /></svg>;
+}
+
 async function ask<T>(task: string, context: unknown): Promise<T> {
   let response = await apiFetch("/api/coach", "POST", { task, context });
   const until = Date.now() + 180_000;
@@ -45,13 +56,22 @@ function Coach({ id, shared, updateShared, storage, mode, rename }: {
   const goals = ["Lose weight", "Learn guitar", "Code Python"];
   const [customGoal, showCustomGoal] = useState(Boolean(s.goal && !goals.includes(s.goal)));
   const [customAnswer, showCustomAnswer] = useState(false);
-  const choice = (label: string, selected: boolean, action: () => void, icon?: string) => (
+  const choice = (label: string, selected: boolean, action: () => void, icon?: keyof typeof iconPaths) => (
     <button key={label} className="choice-row" aria-pressed={selected} onClick={action}>
-      {icon && <span aria-hidden="true" className="choice-icon">{icon}</span>}
+      {icon && <span aria-hidden="true" className="choice-icon"><Icon name={icon}/></span>}
       {label}<span aria-hidden="true" className="choice-mark">{selected ? "✓" : ""}</span>
     </button>
   );
   const [reviewStep, setReviewStep] = useState(0);
+  const [stretch, setStretch] = useState<Plan>();
+  const [planning, setPlanning] = useState(false);
+  const forecastDate = new Date();
+  const targetMonth = forecastDate.getMonth() + 3;
+  const day = forecastDate.getDate();
+  forecastDate.setDate(1);
+  forecastDate.setMonth(targetMonth);
+  forecastDate.setDate(Math.min(day, new Date(forecastDate.getFullYear(), forecastDate.getMonth() + 1, 0).getDate()));
+  const forecastBy = new Intl.DateTimeFormat(undefined, {month:"long", day:"numeric", year:"numeric"}).format(forecastDate);
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => { heading.current?.focus(); }, [step,s.question,reviewStep,Boolean(plan)]);
   function save(change: Partial<State>) {
@@ -119,11 +139,13 @@ function Coach({ id, shared, updateShared, storage, mode, rename }: {
         return;
       }
     }
-    const proposal = await ask<Plan>("plan", details);
+    setPlanning(true);
+    const proposal = await ask<Plan>("plan", details).finally(() => setPlanning(false));
     save({ answers, question: "", options: undefined, answer: "", plan: { ...proposal, lessonIds: proposal.lessons.map(() => crypto.randomUUID()) } });
   }
   function backInSetup() {
     warn("");
+    if (stretch) { setStretch(undefined); return; }
     if (plan && reviewStep > 0) {
       setReviewStep(reviewStep - 1);
       return;
@@ -305,7 +327,7 @@ function Coach({ id, shared, updateShared, storage, mode, rename }: {
     </ol>
   );
   return (
-    <main className={s.approved ? undefined : "onboarding"}>
+    <main className={s.approved ? undefined : "onboarding" + (!plan && !s.question && step === 0 ? " goal-step" : "")}>
       <header>
         {s.approved ? <>CoachMe <small>{mode}</small></> : <>
           <div className="setup-top">
@@ -316,7 +338,7 @@ function Coach({ id, shared, updateShared, storage, mode, rename }: {
         </>}
       </header>
       {error && <p role="alert">{error}</p>}
-      {busy && <p role="status">Your coach is thinking…</p>}
+      {busy && <p role="status" className="coach-status"><Icon name="spark"/>{planning ? "Putting your plan together…" : "Coach is on it…"}</p>}
       <fieldset disabled={busy}>
         {!plan && !s.question && (
           <section className="wizard">
@@ -326,11 +348,11 @@ function Coach({ id, shared, updateShared, storage, mode, rename }: {
               {goals.map((goal, i) => choice(goal, !customGoal && s.goal === goal, () => {
                 showCustomGoal(false);
                 save({ goal });
-              }, ["♥", "♫", "⌘"][i]))}
+              }, (["heart", "music", "code"] as const)[i]))}
               {choice("Something else", customGoal, () => {
                 if (!customGoal) save({ goal: "" });
                 showCustomGoal(true);
-              }, "+")}
+              }, "plus")}
               {customGoal && <label>I want to<input placeholder="Describe your goal"
                 value={s.goal} onChange={e => save({goal:e.target.value})}/></label>}
             </>}
@@ -343,7 +365,6 @@ function Coach({ id, shared, updateShared, storage, mode, rename }: {
         )}
         {s.question && (
           <section className="wizard interview">
-            <small>{s.goal}</small>
             <h1 ref={heading} tabIndex={-1}>{s.question}</h1>
             {s.options?.map(option => choice(option, !customAnswer && s.answer === option, () => {
               showCustomAnswer(false);
@@ -354,6 +375,7 @@ function Coach({ id, shared, updateShared, storage, mode, rename }: {
               showCustomAnswer(true);
             })}
             {(!s.options?.length || customAnswer) && <textarea
+              placeholder="Type your answer"
               aria-label="Your answer"
               value={s.answer}
               onChange={(e) => save({ answer: e.target.value })}
@@ -363,15 +385,27 @@ function Coach({ id, shared, updateShared, storage, mode, rename }: {
         )}
         {plan && !s.approved && (
           <section className="wizard">
-            <small>{s.goal} · Plan review {reviewStep + 1} of 5</small>
+            
             <h1 ref={heading} tabIndex={-1}>{["Your objective", "Three months from starting", "Your lessons", "Your journal", "Ready to meet your coach?"][reviewStep]}</h1>
             {reviewStep === 0 && <label>Objective<textarea value={plan.objective}
               onChange={e => save({ plan: { ...plan, objective: e.target.value } })} /></label>}
             {reviewStep === 1 && <>
-              <p className="forecast-result">{plan.forecast}</p>
-              <p className="forecast-condition">If you log <strong>{s.days} days a week</strong>, here’s what could be possible three months after you start.</p>
-              {!!plan.milestones?.length && <ol className="forecast-timeline">{plan.milestones.map((milestone, index) => <li key={index}><strong>Month {index + 1}</strong><br/>{milestone}</li>)}</ol>}
-              <small>Your progress will depend on what you practice and what changes along the way.</small>
+              <p className="forecast-date">By {forecastBy}</p>
+              {stretch && <p><strong>Stretch objective</strong><br />{stretch.objective}</p>}
+              <p className="forecast-result">{(stretch ?? plan).forecast}</p>
+              <p>Based on logging <strong>{s.days} days a week</strong>. Your coach will help you adjust along the way.</p>
+              {!!(stretch ?? plan).milestones?.length && <ol className="forecast-timeline">{(stretch ?? plan).milestones?.map((milestone, index) => <li key={index}><strong>Month {index + 1}</strong><br/>{milestone}</li>)}</ol>}
+              {!stretch && <button className="soft" onClick={() => run(async () => {
+                setPlanning(true);
+                try {
+                  setStretch(await ask<Plan>("plan", {
+                    ...profile, answers: s.answers, currentObjective: plan.objective,
+                    planVariant: "stretch",
+                  }));
+                } finally {
+                  setPlanning(false);
+                }
+              })}>What if you went bigger?</button>}
             </>}
             {reviewStep === 2 && curriculum}
             {reviewStep === 3 && <ul>{plan.journal.map(j => (
@@ -379,7 +413,14 @@ function Coach({ id, shared, updateShared, storage, mode, rename }: {
             ))}</ul>}
             {reviewStep === 4 && <p>{s.name} will help you work toward {plan.objective}.</p>}
             <footer>
-              {reviewStep < 4 ? <button disabled={!plan.objective.trim()} onClick={() => setReviewStep(reviewStep + 1)}>Next →</button> :
+              {stretch && reviewStep === 1 ? <>
+                <button className="soft" onClick={() => setStretch(undefined)}>Keep my plan</button>
+                <button onClick={() => {
+                  save({ plan: { ...stretch, lessonIds: stretch.lessons.map(() => crypto.randomUUID()) } });
+                  setStretch(undefined);
+                  setReviewStep(2);
+                }}>Try this version</button>
+              </> : reviewStep < 4 ? <button disabled={!plan.objective.trim()} onClick={() => setReviewStep(reviewStep + 1)}>Next →</button> :
                 <button onClick={() => {
                   const created = dateKey(new Date());
                   save({ approved: !storage.requireAccount, created, commitments: [{ from: created, days: s.days }], plan: storage.requireAccount ? plan : { ...plan, forecast: "", milestones: undefined } });
