@@ -25,6 +25,13 @@ function Icon({ name }: { name: keyof typeof iconPaths }) {
   return <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={iconPaths[name]} /></svg>;
 }
 
+function journalLabel(label: string) {
+  return label.replace(/\s*\([^)]*\)/g, "")
+    .replace(/([A-Z])([A-Z][a-z])/g, "$1 $2")
+    .replace(/([a-z\d])([A-Z])/g, "$1 $2")
+    .replace(/[_-]+/g, " ").replace(/\s+/g, " ").trim();
+}
+
 async function ask<T>(task: string, context: unknown): Promise<T> {
   let response = await apiFetch("/api/coach", "POST", { task, context });
   const until = Date.now() + 180_000;
@@ -410,7 +417,7 @@ function Coach({ id, shared, updateShared, storage, mode, rename }: {
             <h1 ref={heading} tabIndex={-1}>{["Your objective", "Your journal", "What you can expect"][reviewStep]}</h1>
             {reviewStep === 0 && <label><textarea aria-label="Objective" rows={5} value={plan.objective}
               onChange={e => save({ plan: { ...plan, objective: e.target.value } })} /></label>}
-            {reviewStep === 0 && plan.firstStep && <p className="forecast-result">{plan.firstStep}</p>}
+            {reviewStep === 0 && plan.firstStep && <p className="objective-first-step">{plan.firstStep}</p>}
             {reviewStep === 2 && <>
               <p className="forecast-date">By {forecastBy}</p>
               <div className="forecast-result forecast-hero"><strong>{s.goal}</strong><p>{preview?.forecast ?? plan.forecast}</p></div>
@@ -433,8 +440,8 @@ function Coach({ id, shared, updateShared, storage, mode, rename }: {
             </>}
             {reviewStep === 1 && plan.journal.map(j => (
               <article className="journal-preview" key={j.name}>
-                <h2><Icon name="book"/> {j.name.replace(/\s*\([^)]*\)/g, "")}</h2>
-                <ul>{j.fields.map(field => <li key={field}>{field.replace(/\s*\([^)]*\)/g, "")}</li>)}</ul>
+                <h2><span className="choice-icon"><Icon name="book"/></span>{journalLabel(j.name)}</h2>
+                <ul>{j.fields.map(field => <li key={field}>{journalLabel(field)}</li>)}</ul>
               </article>
             ))}
             <footer><span className="setup-status" role="status">{busy && <><Icon name="spark"/>{planning ? "Putting your plan together…" : "Coach is on it…"}</>}</span>
