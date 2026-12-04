@@ -219,8 +219,8 @@ export function AccountGate({ children }: { children: (storage: CoachStorage, mo
     <button disabled={busy} className="soft" onClick={()=>{ setSetupPlan(undefined); showAuth(false); }}>← Back to setup</button>
     <h1>{setupPlan ? "Get started" : "Sign in to CoachMe"}</h1>
     {setupPlan && <div className="forecast-result forecast-hero">
-      <strong>{setupPlan.forecastApproach ?? setupState?.goal}</strong>
-      <p>{setupPlan.forecast}</p>
+      <strong>{setupState?.goal}</strong>
+      <p>{setupPlan.forecastApproach && <><b>{setupPlan.forecastApproach}</b><br /></>}{setupPlan.forecast}</p>
     </div>}
     {error && <p role="alert">{error}</p>}
     <form onSubmit={event => {

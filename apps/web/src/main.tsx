@@ -428,7 +428,7 @@ function Coach({ id, shared, updateShared, storage, mode, rename }: {
             {reviewStep === 0 && plan.firstStep && <p className="objective-first-step">{plan.firstStep}</p>}
             {reviewStep === 2 && <>
               <p className="forecast-date">By {forecastBy}</p>
-              <div className="forecast-result forecast-hero"><strong>{preview?.title ?? s.goal}</strong><p>{preview?.forecast ?? plan.forecast}</p></div>
+              <div className="forecast-result forecast-hero"><strong>{s.goal}</strong><p>{preview && <><b>{preview.title}</b><br /></>}{preview?.forecast ?? plan.forecast}</p></div>
               {stretchOptions.length > 0 && <section className="stretch-options">
                 <h2>What if you went bigger?</h2>
                 {stretchOptions.filter(option => option !== preview).map(option => (
@@ -439,7 +439,7 @@ function Coach({ id, shared, updateShared, storage, mode, rename }: {
                   </details>
                 ))}
                 {preview && <details name="stretch-forecast">
-                  <summary>Original forecast</summary>
+                  <summary>Back to my original forecast</summary>
                   <p className="forecast-result">{plan.forecast}</p>
                   <button className="soft" onClick={() => setPreview(undefined)}>Use original</button>
                 </details>}
