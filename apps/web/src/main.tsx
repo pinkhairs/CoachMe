@@ -41,7 +41,7 @@ function Coach({ id, shared, updateShared, storage, mode, rename }: {
   const { plan, active, draft } = s;
   const [reviewIssue, setReviewIssue] = useState(false);
   const [reviewAttempt, retryReview] = useState(0);
-  const [step, go] = useState(storage.resumeSetup && s.goal.trim() ? 3 : 0);
+  const [step, go] = useState(storage.resumeSetup && s.goal.trim() ? 1 : 0);
   const goals = ["Lose weight", "Learn guitar", "Code Python"];
   const [customGoal, showCustomGoal] = useState(Boolean(s.goal && !goals.includes(s.goal)));
   const [customAnswer, showCustomAnswer] = useState(false);
@@ -97,7 +97,6 @@ function Coach({ id, shared, updateShared, storage, mode, rename }: {
     completed: s.done,
   };
   async function discover(finish = false, skip = false) {
-    if (storage.requireAccount) return storage.requireAccount();
     const answers = s.question
       ? [
           ...s.answers,
@@ -289,7 +288,7 @@ function Coach({ id, shared, updateShared, storage, mode, rename }: {
           <div className="setup-top">
             <button aria-label="Back" disabled={busy || (plan ? reviewStep===0 : Boolean(s.question) || step===0)}
               onClick={() => plan ? setReviewStep(reviewStep-1) : go(step-1)}>‹</button>
-            <progress aria-label="Setup progress" value={plan ? 5 + reviewStep : s.question ? 4 : step + 1} max={9}/>
+            <progress aria-label="Setup progress" value={plan ? 4 + reviewStep : s.question ? 3 : step + 1} max={8}/>
           </div>
         </>}
       </header>
@@ -298,8 +297,8 @@ function Coach({ id, shared, updateShared, storage, mode, rename }: {
       <fieldset disabled={busy}>
         {!plan && !s.question && (
           <section className="wizard">
-            <small>Meet your coach · {["Goal","Schedule","Voice","Name"][step]}</small>
-            <h1 tabIndex={-1} ref={heading}>{["What would you love to do?","How often can you log?","How should I write to you?","What should you call me?"][step]}</h1>
+            <small>Meet your coach · {["Goal","Schedule"][step]}</small>
+            <h1 tabIndex={-1} ref={heading}>{["What would you love to do?","How often can you log?"][step]}</h1>
             {step===0 && <>
               {goals.map((goal, i) => choice(goal, !customGoal && s.goal === goal, () => {
                 showCustomGoal(false);
@@ -313,14 +312,10 @@ function Coach({ id, shared, updateShared, storage, mode, rename }: {
                 value={s.goal} onChange={e => save({goal:e.target.value})}/></label>}
             </>}
             {step===1 && <><p>Any journal entry counts for that day. You can change this later.</p>{commitment}</>}
-            {step===2 && <label>Writing preferences (optional)<textarea placeholder="Short explanations, lots of examples…" value={s.style} onChange={e=>save({style:e.target.value})}/></label>}
-            {step===3 && <><label>Coach name<input value={s.name} onChange={e=>save({name:e.target.value})}/></label>
-              <p>{storage.requireAccount ? "Sign in or create an account next to save your setup. " : ""}I’ll ask a few questions about your goal. You can skip any question and review your plan before starting.</p>
-              <small>Coaching requests send relevant answers and recent entries to the configured AI provider.</small></>}
+            {step===1 && <small>Your answers help the AI build your coach and forecast.</small>}
             <footer>
-              <button disabled={!s.goal.trim() || (step===3 && !s.name.trim())} onClick={()=>step<3?go(step+1):run(()=>discover())}>Next →</button>
+              <button disabled={!s.goal.trim()} onClick={() => step === 0 ? go(1) : run(() => discover())}>Next →</button>
             </footer>
-            {step===3 && !storage.requireAccount && <button className="soft" disabled={!s.name.trim()} onClick={()=>run(()=>discover(true))}>Skip interview and draft my plan</button>}
           </section>
         )}
         {s.question && (
@@ -367,8 +362,9 @@ function Coach({ id, shared, updateShared, storage, mode, rename }: {
               {reviewStep < 4 ? <button disabled={!plan.objective.trim()} onClick={() => setReviewStep(reviewStep + 1)}>Next →</button> :
                 <button onClick={() => {
                   const created = dateKey(new Date());
-                  save({ approved: true, created, commitments: [{ from: created, days: s.days }], plan: { ...plan, forecast: "", milestones: undefined } });
-                }}>Approve and start</button>}
+                  save({ approved: !storage.requireAccount, created, commitments: [{ from: created, days: s.days }], plan: storage.requireAccount ? plan : { ...plan, forecast: "", milestones: undefined } });
+                  storage.requireAccount?.();
+                }}>{storage.requireAccount ? "Approve and save" : "Approve and start"}</button>}
             </footer>
             {reviewStep === 0 && <button className="soft" onClick={() => {
               setReviewStep(0);
@@ -376,7 +372,7 @@ function Coach({ id, shared, updateShared, storage, mode, rename }: {
             }}>Start setup again</button>}
           </section>
         )}
-        {plan && s.approved && (
+        {plan && s.approved && !storage.requireAccount && (
           <>
             <h1>{s.goal}</h1>
             <p>{plan.objective}</p>

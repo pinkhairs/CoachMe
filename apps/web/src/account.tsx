@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState, type ReactNode } from "react";
 import { apiFetch } from "./api";
-import { coachKey, coachListKey, sharedMemoryKey } from "./storage";
+import { dateKey, type State, coachKey, coachListKey, sharedMemoryKey } from "./storage";
 
 type AccountInfo = { enabled: boolean; registration: boolean; user: string | null };
 type Workspace = {
@@ -164,7 +164,15 @@ export function AccountGate({ children }: { children: (storage: CoachStorage, mo
     const account: AccountStorage & CoachStorage = createStorage(workspace);
     const draft = guest.getItem(coachKey("first"));
     if (draft && !workspace.coaches.length) {
-      account.setItem(coachKey("first"), draft);
+      const state: State = JSON.parse(draft);
+      if (state.plan && state.created) {
+        const created = dateKey(new Date());
+        state.approved = true;
+        state.created = created;
+        state.commitments = [{ from: created, days: state.days }];
+        state.plan = { ...state.plan, forecast: "", milestones: undefined };
+      }
+      account.setItem(coachKey("first"), JSON.stringify(state));
       account.resumeSetup = true;
     }
     guest.reset();

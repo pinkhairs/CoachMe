@@ -59,9 +59,11 @@ export async function buildApp(options: {
   });
   app.post("/api/coach", { config: { rateLimit: { max: 60, timeWindow: "1 minute" } } }, async (request, reply) => {
     const owner = await accountId?.(request);
-    if (accountId && !owner) return reply.code(401).send({ error: "Sign in to continue." });
     const parsed = requestSchema.safeParse(request.body);
     if (!parsed.success) return reply.code(400).send({ error: "Invalid coaching request." });
+    const guestSetup = options.previewAuth && options.allowRegistration &&
+      (parsed.data.task === "discover" || parsed.data.task === "plan");
+    if (accountId && !owner && !guestSetup) return reply.code(401).send({ error: "Sign in to continue." });
     try {
       if (owner && db && boss && ["plan", "review"].includes(parsed.data.task)) {
         const job = await submitJob(db, boss, owner, parsed.data);

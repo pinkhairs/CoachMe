@@ -31,9 +31,9 @@ test("account data persists after sign-out and stays isolated", async ({ page })
   await page.getByRole("button", { name: "Permanently delete" }).click();
 
   await authenticate(first, "Sign in");
-  await expect(page.getByRole("button",{name:"Learn guitar",exact:true})).toHaveAttribute("aria-pressed","true");
+  await expect(page.getByLabel("I want to")).toHaveValue("Learn guitar");
   await page.getByRole("combobox", { name: "Coach", exact: true }).selectOption({ label: "Code Python" });
-  await expect(page.getByRole("button",{name:"Code Python",exact:true})).toHaveAttribute("aria-pressed","true");
+  await expect(page.getByLabel("I want to")).toHaveValue("Code Python");
   await page.getByRole("button", { name: "Delete account" }).click();
   await page.getByLabel("Confirm account deletion with your password").fill(password);
   await page.getByRole("button", { name: "Permanently delete" }).click();
@@ -46,8 +46,9 @@ test("visitors start with a goal and can return from sign in", async ({page}) =>
   await expect(page.getByLabel("Username")).toBeHidden();
   await page.getByRole("button",{name:"Something else",exact:true}).click();
     await page.getByLabel("I want to").fill("Learn piano");
-  for(let i=0;i<4;i++) await page.getByRole("button",{name:"Next →"}).click();
+  await page.getByRole("button",{name:"Next →"}).click();
+  await page.getByRole("button",{name:"Sign in",exact:true}).click();
   await expect(page.getByLabel("Username")).toBeVisible();
   await page.getByText("Back to setup",{exact:false}).click();
-  await expect(page.getByLabel("Coach name")).toBeVisible();
+  await expect(page.getByLabel("Logging days per week")).toBeVisible();
 });
