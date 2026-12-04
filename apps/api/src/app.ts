@@ -70,7 +70,11 @@ export async function buildApp(options: {
         return reply.code(202).send({ job });
       }
       return await (options.generateCoach ?? generate)(parsed.data, usage => request.log.info({ usage }, "Model usage"));
-    } catch {
+    } catch (error) {
+      request.log.warn({
+        task: parsed.data.task,
+        failure: error instanceof Error ? error.name : "UnknownError",
+      }, "Coaching request failed");
       return reply.code(502).send({ error: "Check the server model settings or retry." });
     }
   });

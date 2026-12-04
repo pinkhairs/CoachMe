@@ -25,7 +25,7 @@ export type State = {
   name: string;
   style: string;
   days: number;
-  answers: { question: string; answer: string }[];
+  answers: { question: string; answer: string; options?: string[] }[];
   question: string;
   options?: string[];
   plan?: Plan;

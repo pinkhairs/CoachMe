@@ -96,12 +96,13 @@ function Coach({ id, shared, updateShared, storage, mode, rename }: {
     practiceNote: s.practiceNote,
     completed: s.done,
   };
-  async function discover(finish = false, skip = false) {
+  async function discover(skip = false) {
     const answers = s.question
       ? [
           ...s.answers,
           {
             question: s.question,
+            options: s.options,
             answer: skip ? "Skipped" : s.answer.trim() || "Skipped",
           },
         ]
@@ -110,7 +111,7 @@ function Coach({ id, shared, updateShared, storage, mode, rename }: {
       ...profile, answers,
       memories: s.useSharedMemory === false ? [] : shared.filter(value => value.trim()),
     };
-    if (!finish) {
+    {
       const { question, options } = await ask<{ question: string; options?: string[] }>("discover", details);
       if (question) {
         showCustomAnswer(false);
@@ -119,7 +120,29 @@ function Coach({ id, shared, updateShared, storage, mode, rename }: {
       }
     }
     const proposal = await ask<Plan>("plan", details);
-    save({ answers, question: "", answer: "", plan: { ...proposal, lessonIds: proposal.lessons.map(() => crypto.randomUUID()) } });
+    save({ answers, question: "", options: undefined, answer: "", plan: { ...proposal, lessonIds: proposal.lessons.map(() => crypto.randomUUID()) } });
+  }
+  function backInSetup() {
+    warn("");
+    if (plan && reviewStep > 0) {
+      setReviewStep(reviewStep - 1);
+      return;
+    }
+    if (plan || s.question) {
+      const previous = s.answers.at(-1);
+      const answer = previous?.answer === "Skipped" ? "" : previous?.answer ?? "";
+      showCustomAnswer(Boolean(answer && !previous?.options?.includes(answer)));
+      save({
+        plan: undefined,
+        answers: previous ? s.answers.slice(0, -1) : [],
+        question: previous?.question ?? "",
+        options: previous?.options,
+        answer,
+      });
+      go(1);
+      return;
+    }
+    go(0);
   }
   const commitment = (
     <label>
@@ -286,8 +309,8 @@ function Coach({ id, shared, updateShared, storage, mode, rename }: {
       <header>
         {s.approved ? <>CoachMe <small>{mode}</small></> : <>
           <div className="setup-top">
-            <button aria-label="Back" disabled={busy || (plan ? reviewStep===0 : Boolean(s.question) || step===0)}
-              onClick={() => plan ? setReviewStep(reviewStep-1) : go(step-1)}>‹</button>
+            <button aria-label="Back" disabled={busy || (!plan && !s.question && step === 0)}
+              onClick={backInSetup}>‹</button>
             <progress aria-label="Setup progress" value={plan ? 4 + reviewStep : s.question ? 3 : step + 1} max={8}/>
           </div>
         </>}
@@ -335,10 +358,7 @@ function Coach({ id, shared, updateShared, storage, mode, rename }: {
               value={s.answer}
               onChange={(e) => save({ answer: e.target.value })}
             />}
-            <footer><button className="soft" onClick={() => run(() => discover(false, true))}>Skip</button><button disabled={!s.answer.trim()} onClick={() => run(() => discover())}>Next →</button></footer>
-            <button className="soft" onClick={() => run(() => discover(true))}>
-              Review my coach now
-            </button>
+            <footer><button className="soft" onClick={() => run(() => discover(true))}>Skip</button><button disabled={!s.answer.trim()} onClick={() => run(() => discover())}>Next →</button></footer>
           </section>
         )}
         {plan && !s.approved && (
