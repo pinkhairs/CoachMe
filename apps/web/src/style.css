@@ -363,44 +363,50 @@ article button:has(~ button):not(.soft) {max-width:100%}
 }
 
 @media (min-width: 701px) {
-  .coach-interior {
-    max-width: 820px;
-    margin: 20px auto 36px;
-    padding: 26px clamp(24px, 5vw, 56px) 44px;
-    background: #fffdf4;
-    border: 1px solid #ddd9cb;
-    border-radius: 28px;
+  body:has(.coach-interior) { --workspace: 760px }
+  .coach-interior, body:has(.coach-interior) :is(.signed-in-account,.coach-picker) {
+    max-width: var(--workspace);
+    padding-inline: 32px;
   }
-  .coach-interior header { border-bottom: 1px solid #ddd9cb; padding-bottom: 14px }
-  .coach-interior h1 { font: 750 clamp(30px, 4vw, 44px)/1.15 system-ui; margin-bottom: 8px }
-  .coach-interior .coach-objective { margin-top: 8px }
-  .coach-interior fieldset > nav {
-    position: static;
-    width: auto;
+  .coach-interior { padding-top: 18px }
+  .coach-interior header { padding-bottom: 18px; border-bottom: 1px solid var(--line) }
+  .coach-interior h1 { font: 750 clamp(32px,4vw,42px)/1.12 system-ui; letter-spacing: -.04em; margin: 28px 0 10px }
+  .coach-objective { margin: 0 0 24px; max-width: 60ch }
+  .coach-interior article { background: #fffdf6; padding: 26px; border-radius: 22px; box-shadow: 0 4px 16px #35260008 }
+  .coach-interior article h2 { font: 720 24px/1.25 system-ui; margin-top: 0 }
+  .coach-interior nav {
     display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-columns: repeat(5,minmax(0,1fr));
     gap: 6px;
-    padding: 6px;
-    border: 1px solid #ddd9cb;
-    border-radius: 18px;
-    background: var(--paper);
+    margin-bottom: 22px;
   }
   .coach-interior nav button {
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 6px;
-    padding: 8px 4px;
-    border-radius: 12px;
+    gap: 8px;
     background: transparent;
     color: var(--ink);
-    text-align: center;
+    border-radius: 16px;
+    padding: 12px 4px;
+    font-size: 15px;
   }
-  .coach-interior nav button[aria-pressed="true"] { background: var(--mist); color: var(--pine) }
-  .coach-interior .interior-nav-icon { display: inline-flex; flex: none }
-  .coach-interior article { border: 2px solid #ddd9cb; border-radius: 20px; box-shadow: none }
-  .signed-in-account, .coach-picker { max-width: 820px }
+  .coach-interior .interior-nav-icon { display: inline-flex }
+  .coach-interior nav button:hover { background: #fff0ba }
+  .coach-interior nav button[aria-pressed=true] { background: var(--mist); color: var(--pine) }
+  body:has(.coach-interior) .signed-in-account { text-align: right }
+  body:has(.coach-interior) .account-toggle { display: inline-block; padding-inline: 20px }
+  body:has(.coach-interior) .account-actions { text-align: right; padding-block: 10px }
+  body:has(.coach-interior) .account-actions[data-open=false]:not(:has([role=alert],button:not(.soft):not(form button))) { display: none }
 }
-@media (min-width: 701px) and (max-width: 860px) {
-  .coach-interior { margin-inline: 20px }
+@media (min-width: 1000px) {
+  body:has(.coach-interior) { --workspace: 1000px }
+  .coach-interior fieldset:has(> nav) { position: relative; padding-left: 240px; min-height: 360px }
+  .coach-interior fieldset > nav {
+    position: absolute;
+    inset: 28px auto auto 0;
+    width: 202px;
+    grid-template-columns: 1fr;
+  }
+  .coach-interior nav button { justify-content: flex-start; padding: 15px 20px; gap: 14px; font-size: 17px }
 }
