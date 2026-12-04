@@ -10,7 +10,7 @@ type Workspace = {
   selected: string | null;
 };
 
-export type CoachStorage = Pick<Storage, "getItem" | "setItem">;
+export type CoachStorage = Pick<Storage, "getItem" | "setItem"> & { requireAccount?: () => void; resumeSetup?: boolean };
 
 async function request<T>(url: string, method = "GET", body?: unknown): Promise<T> {
   const response = await apiFetch(url, method, body);
@@ -98,6 +98,17 @@ export function AccountGate({ children }: { children: (storage: CoachStorage, mo
   const [attempt, retry] = useState(0);
   const requestInProgress = useRef(false);
 
+  const [auth, showAuth] = useState(false);
+  const [guest] = useState(() => {
+    const values = new Map<string,string>();
+    return {
+      getItem: (key:string) => values.get(key) ?? null,
+      setItem: (key:string,value:string) => { values.set(key,value); },
+      requireAccount: () => showAuth(true),
+      reset: () => values.clear(),
+    };
+  });
+
   function createStorage(workspace: Workspace) {
     return new AccountStorage(workspace, (text, failed = false) => setStatus({ text, failed }));
   }
@@ -150,7 +161,15 @@ export function AccountGate({ children }: { children: (storage: CoachStorage, mo
       { username: fields.get("username"), password: fields.get("password") },
     );
     const workspace = await request<Workspace>("/api/workspace");
-    setStorage(createStorage(workspace));
+    const account: AccountStorage & CoachStorage = createStorage(workspace);
+    const draft = guest.getItem(coachKey("first"));
+    if (draft && !workspace.coaches.length) {
+      account.setItem(coachKey("first"), draft);
+      account.resumeSetup = true;
+    }
+    guest.reset();
+    showAuth(false);
+    setStorage(account);
     setInfo({ ...info!, user });
   }
 
@@ -178,8 +197,16 @@ export function AccountGate({ children }: { children: (storage: CoachStorage, mo
     <button className="soft" onClick={() => setOffline(true)}>Open local workspace</button>
   </main>;
 
-  if (!storage) return <main>
+  if (!storage) return <>
+    <div hidden={auth}>
+      <aside className="account-bar"><button className="soft" onClick={()=>showAuth(true)}>Sign in</button></aside>
+      {children(guest, "")}
+    </div>
+    {auth && <main>
+    <button disabled={busy} className="soft" onClick={()=>showAuth(false)}>← Back to setup</button>
     <h1>Sign in to CoachMe</h1>
+    <p>{info.registration ? "Sign in or create an account to continue. Use at least 12 characters for your password." : "Sign in to continue."}</p>
+    {guest.getItem(coachKey("first")) && <p>Your setup stays in this tab until you sign in. An empty account will keep these answers. If you already have coaches, your existing workspace will open instead.</p>}
     {error && <p role="alert">{error}</p>}
     <form onSubmit={event => {
       event.preventDefault();
@@ -194,7 +221,7 @@ export function AccountGate({ children }: { children: (storage: CoachStorage, mo
         {info.registration && <button type="submit" value="register" className="soft">Create account</button>}
       </fieldset>
     </form>
-  </main>;
+  </main>}</>;
 
   return <>
     <aside className="account-bar">

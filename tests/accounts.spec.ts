@@ -6,6 +6,7 @@ test("account data persists after sign-out and stays isolated", async ({ page })
   const second = "second-" + crypto.randomUUID().slice(0, 8);
   const password = "local test passphrase";
   async function authenticate(username: string, action: "Create account" | "Sign in") {
+    await page.getByRole("button",{name:"Sign in",exact:true}).click();
     await page.getByLabel("Username").fill(username);
     await page.getByLabel("Password", { exact: true }).fill(password);
     await page.getByRole("button", { name: action }).click();
@@ -34,5 +35,16 @@ test("account data persists after sign-out and stays isolated", async ({ page })
   await page.getByRole("button", { name: "Delete account" }).click();
   await page.getByLabel("Confirm account deletion with your password").fill(password);
   await page.getByRole("button", { name: "Permanently delete" }).click();
-  await expect(page.getByRole("heading", { name: "Sign in to CoachMe" })).toBeVisible();
+  await expect(page.getByLabel("I want to")).toBeVisible();
+});
+
+test("visitors start with a goal and can return from sign in", async ({page}) => {
+  await page.route("**/api/account", route => route.fulfill({json:{enabled:true,registration:true,user:null}}));
+  await page.goto("/");
+  await expect(page.getByLabel("Username")).toBeHidden();
+  await page.getByLabel("I want to").fill("Learn piano");
+  for(let i=0;i<4;i++) await page.getByRole("button",{name:"Next →"}).click();
+  await expect(page.getByLabel("Username")).toBeVisible();
+  await page.getByText("Back to setup",{exact:false}).click();
+  await expect(page.getByLabel("Coach name")).toBeVisible();
 });

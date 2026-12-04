@@ -41,7 +41,7 @@ function Coach({ id, shared, updateShared, storage, mode, rename }: {
   const { plan, active, draft } = s;
   const [reviewIssue, setReviewIssue] = useState(false);
   const [reviewAttempt, retryReview] = useState(0);
-  const [step, go] = useState(0);
+  const [step, go] = useState(storage.resumeSetup && s.goal.trim() ? 3 : 0);
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => { heading.current?.focus(); }, [step,s.question]);
   function save(change: Partial<State>) {
@@ -87,6 +87,7 @@ function Coach({ id, shared, updateShared, storage, mode, rename }: {
     completed: s.done,
   };
   async function discover(finish = false, skip = false) {
+    if (storage.requireAccount) return storage.requireAccount();
     const answers = s.question
       ? [
           ...s.answers,
@@ -289,13 +290,13 @@ function Coach({ id, shared, updateShared, storage, mode, rename }: {
             {step===1 && <><p>Any journal entry counts for that day. You can change this later.</p>{commitment}</>}
             {step===2 && <label>Writing preferences (optional)<textarea placeholder="Short explanations, lots of examples…" value={s.style} onChange={e=>save({style:e.target.value})}/></label>}
             {step===3 && <><label>Coach name<input value={s.name} onChange={e=>save({name:e.target.value})}/></label>
-              <p>Next, I’ll ask a few questions about your goal. You can skip any question and review your plan before starting.</p>
+              <p>{storage.requireAccount ? "Sign in or create an account next to save your setup. " : ""}I’ll ask a few questions about your goal. You can skip any question and review your plan before starting.</p>
               <small>Coaching requests send relevant answers and recent entries to the configured AI provider.</small></>}
             <footer>
               {step>0 && <button className="soft" onClick={()=>go(step-1)}>Back</button>}
               <button disabled={!s.goal.trim() || (step===3 && !s.name.trim())} onClick={()=>step<3?go(step+1):run(()=>discover())}>Next →</button>
             </footer>
-            {step===3 && <button className="soft" disabled={!s.name.trim()} onClick={()=>run(()=>discover(true))}>Skip interview and draft my plan</button>}
+            {step===3 && !storage.requireAccount && <button className="soft" disabled={!s.name.trim()} onClick={()=>run(()=>discover(true))}>Skip interview and draft my plan</button>}
           </section>
         )}
         {s.question && (
@@ -613,7 +614,7 @@ function App({ storage, mode }: { storage: CoachStorage; mode: string }) {
     }
   }
   return <>
-    <aside className="coach-picker">
+    {!storage.requireAccount && <aside className="coach-picker">
       <label>Coach <select value={index.selected} onChange={e => saveIndex({ ...index, selected: e.target.value })}>
         {index.ids.map(id => <option key={id} value={id}>{(names[id] ?? readLocal(coachKey(id), initial, storage).goal) || "New coach"}</option>)}
       </select></label>
@@ -622,7 +623,7 @@ function App({ storage, mode }: { storage: CoachStorage; mode: string }) {
         saveIndex({ ids: [...index.ids, selected], selected });
       }}>Add coach</button>
       {error && <p role="alert">{error}</p>}
-    </aside>
+    </aside>}
     <Coach key={index.selected} id={index.selected} shared={shared} storage={storage} mode={mode}
       rename={goal => setNames(current => ({ ...current, [index.selected]: goal }))} updateShared={value => {
       try {
