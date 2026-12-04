@@ -12,6 +12,12 @@ const iconPaths = {
   heart: "M12 21S3 15 3 8a4.5 4.5 0 019-1 4.5 4.5 0 019 1c0 7-9 13-9 13z",
   music: "M9 18V5l11-2v13M9 18a3 2 0 11-6 0 3 2 0 016 0zm11-2a3 2 0 11-6 0 3 2 0 016 0z",
   code: "m8 6-6 6 6 6m8-12 6 6-6 6m-3-14-2 16",
+  language: "M3 5h13M9 3v2m5 0c-1 6-5 10-11 12m3-9c2 4 4 6 8 8m1 5 3-8 3 8m-5-3h4",
+  run: "M16 4a2 2 0 1 0 0 .01M3 20l6-2 3-4m-5-3 4-4 4 2 2 4h4m-10-1 5 5v5",
+  strength: "M2 10v4m3-7v10m14-10v10m3-7v4M5 12h14",
+  draw: "m4 16 12-12 4 4L8 20l-5 1 1-5zm10-10 4 4",
+  cook: "M4 11h16v6a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3zM2 12h2m16 0h2M7 8h10m-7 0V5h4v3",
+  book: "M12 6c-3-3-6-3-9-2v15c3-1 6-1 9 2 3-3 6-3 9-2V4c-3-1-6-1-9 2zm0 0v15",
   plus: "M12 5v14M5 12h14",
 };
 function Icon({ name }: { name: keyof typeof iconPaths }) {
@@ -346,7 +352,7 @@ function Coach({ id, shared, updateShared, storage, mode, rename }: {
               {goals.map((goal, i) => choice(goal, !customGoal && s.goal === goal, () => {
                 showCustomGoal(false);
                 save({ goal });
-              }, (["heart", "music", "code"] as const)[i]))}
+              }, (["heart", "music", "code", "language", "run", "strength", "draw", "cook", "book"] as const)[i]))}
               {choice("Something else", customGoal, () => {
                 if (!customGoal) save({ goal: "" });
                 showCustomGoal(true);
