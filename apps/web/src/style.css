@@ -312,3 +312,5 @@ article button:has(~ button):not(.soft) {max-width:100%}
 .journal-preview ul { margin: 0; padding-left: 4px }
 .journal-preview li::before { color: var(--ink) }
 .objective-first-step { font-size: 1rem; margin: 14px 0 }
+
+.onboarding > header[hidden] { display: none }
