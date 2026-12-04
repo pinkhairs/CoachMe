@@ -170,7 +170,7 @@ export function AccountGate({ children }: { children: (storage: CoachStorage, mo
         state.approved = true;
         state.created = created;
         state.commitments = [{ from: created, days: state.days }];
-        state.plan = { ...state.plan, forecast: "", milestones: undefined };
+        state.plan = { ...state.plan, forecast: "", milestones: undefined, stretchOptions: undefined };
       }
       account.setItem(coachKey("first"), JSON.stringify(state));
       account.resumeSetup = true;

@@ -10,6 +10,7 @@ export const workflows = {
   plan: z.object({
     objective: text,
     forecast: text,
+    stretchOptions: z.array(z.object({ title: text, forecast: text })).max(3).optional(),
     milestones: z.array(text).max(3).optional(),
     lessons: uniqueList,
     journal: z.array(z.object({ name: text, fields: uniqueList })).min(1)

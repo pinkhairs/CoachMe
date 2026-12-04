@@ -52,8 +52,8 @@ function Coach({ id, shared, updateShared, storage, mode, rename }: {
   const { plan, active, draft } = s;
   const [reviewIssue, setReviewIssue] = useState(false);
   const [reviewAttempt, retryReview] = useState(0);
-  const [step, go] = useState(storage.resumeSetup && s.goal.trim() ? 1 : 0);
-  const goals = ["Lose weight", "Learn guitar", "Code Python"];
+  const [step, go] = useState(storage.resumeSetup && s.goal.trim() ? 1 : -1);
+  const goals = ["Lose weight", "Learn guitar", "Code Python", "Learn Spanish", "Run a 5K", "Build strength", "Draw regularly", "Cook at home", "Write a book"];
   const [customGoal, showCustomGoal] = useState(Boolean(s.goal && !goals.includes(s.goal)));
   const [customAnswer, showCustomAnswer] = useState(false);
   const choice = (label: string, selected: boolean, action: () => void, icon?: keyof typeof iconPaths) => (
@@ -63,7 +63,6 @@ function Coach({ id, shared, updateShared, storage, mode, rename }: {
     </button>
   );
   const [reviewStep, setReviewStep] = useState(0);
-  const [stretch, setStretch] = useState<Plan>();
   const [planning, setPlanning] = useState(false);
   const forecastDate = new Date();
   const targetMonth = forecastDate.getMonth() + 3;
@@ -145,7 +144,6 @@ function Coach({ id, shared, updateShared, storage, mode, rename }: {
   }
   function backInSetup() {
     warn("");
-    if (stretch) { setStretch(undefined); return; }
     if (plan && reviewStep > 0) {
       setReviewStep(reviewStep - 1);
       return;
@@ -164,7 +162,7 @@ function Coach({ id, shared, updateShared, storage, mode, rename }: {
       go(1);
       return;
     }
-    go(0);
+    go(step - 1);
   }
   const commitment = (
     <label>
@@ -327,11 +325,11 @@ function Coach({ id, shared, updateShared, storage, mode, rename }: {
     </ol>
   );
   return (
-    <main className={s.approved ? undefined : "onboarding" + (!plan && !s.question && step === 0 ? " goal-step" : "")}>
-      <header>
+    <main className={s.approved ? undefined : "onboarding" + (!plan && !s.question && step === -1 ? " goal-step" : "")}>
+      <header hidden={!s.approved && !plan && !s.question && step === -1}>
         {s.approved ? <>CoachMe <small>{mode}</small></> : <>
           <div className="setup-top">
-            <button aria-label="Back" disabled={busy || (!plan && !s.question && step === 0)}
+            <button aria-label="Back" disabled={busy || (!plan && !s.question && step === -1)}
               onClick={backInSetup}>‹</button>
             <progress aria-label="Setup progress" value={plan ? 6 + reviewStep : s.question ? 3 + s.answers.length : step + 1} max={10}/>
           </div>
@@ -342,9 +340,9 @@ function Coach({ id, shared, updateShared, storage, mode, rename }: {
       <fieldset disabled={busy}>
         {!plan && !s.question && (
           <section className="wizard">
-            <h1 tabIndex={-1} ref={heading}>{["Meet your coach","How often can you log?"][step]}</h1>
+            <h1 tabIndex={-1} ref={heading}>{step === -1 ? "Meet your coach" : step === 0 ? "What would you love to do?" : "How many days a week can you log?"}</h1>
+            {step === -1 && <p>Whatever you’ve tried before, start with where you are today. Pick a goal, tap through up to three questions, and see a plan and three-month forecast before signing up.</p>}
             {step===0 && <>
-              <p>Pick a goal. After up to three quick questions, you’ll see a plan and what three months could look like before signing up.</p>
               {goals.map((goal, i) => choice(goal, !customGoal && s.goal === goal, () => {
                 showCustomGoal(false);
                 save({ goal });
@@ -356,9 +354,12 @@ function Coach({ id, shared, updateShared, storage, mode, rename }: {
               {customGoal && <label>I want to<input placeholder="Describe your goal"
                 value={s.goal} onChange={e => save({goal:e.target.value})}/></label>}
             </>}
-            {step===1 && <><p>Any journal entry counts for that day. You can change this later.</p>{commitment}</>}
+            {step === 1 && Array.from({ length: 7 }, (_, index) => {
+              const days = index + 1;
+              return choice(days === 1 ? "1 day" : `${days} days`, s.days === days, () => save({ days }));
+            })}
             <footer><span className="setup-status" role="status">{busy && <><Icon name="spark"/>{planning ? "Putting your plan together…" : "Coach is on it…"}</>}</span>
-              <button disabled={!s.goal.trim()} onClick={() => step === 0 ? go(1) : run(() => discover())}>Next →</button>
+              <button disabled={step === 0 && !s.goal.trim()} onClick={() => step < 1 ? go(step + 1) : run(() => discover())}>{step === -1 ? "Get started" : "Next →"}</button>
             </footer>
           </section>
         )}
@@ -390,21 +391,30 @@ function Coach({ id, shared, updateShared, storage, mode, rename }: {
               onChange={e => save({ plan: { ...plan, objective: e.target.value } })} /></label>}
             {reviewStep === 1 && <>
               <p className="forecast-date">By {forecastBy}</p>
-              {stretch && <p><strong>Stretch objective</strong><br />{stretch.objective}</p>}
-              <p className="forecast-result">{(stretch ?? plan).forecast}</p>
-              <p>Based on logging <strong>{s.days} days a week</strong>. Your coach will help you adjust along the way.</p>
-              {!!(stretch ?? plan).milestones?.length && <ol className="forecast-timeline">{(stretch ?? plan).milestones?.map((milestone, index) => <li key={index}><strong>Month {index + 1}</strong><br/>{milestone}</li>)}</ol>}
-              {!stretch && <button className="soft" onClick={() => run(async () => {
-                setPlanning(true);
-                try {
-                  setStretch(await ask<Plan>("plan", {
-                    ...profile, answers: s.answers, currentObjective: plan.objective,
-                    planVariant: "stretch",
-                  }));
-                } finally {
-                  setPlanning(false);
-                }
-              })}>What if you went bigger?</button>}
+              <p className="forecast-result">{plan.forecast}</p>
+              {!!plan.stretchOptions?.length && <section className="stretch-options">
+                <h2>What if you went bigger?</h2>
+                {plan.stretchOptions.map(option => (
+                  <details key={option.title}>
+                    <summary>{option.title}</summary>
+                    <p className="forecast-result">{option.forecast}</p>
+                    <button className="soft" onClick={() => run(async () => {
+                      setPlanning(true);
+                      try {
+                        const revised = await ask<Plan>("plan", {
+                          ...profile, answers: s.answers, currentObjective: plan.objective,
+                          acceptedApproach: option.title, targetForecast: option.forecast,
+                        });
+                        save({ plan: { ...revised, forecast: option.forecast, stretchOptions: undefined,
+                          lessonIds: revised.lessons.map(() => crypto.randomUUID()) } });
+                        setReviewStep(2);
+                      } finally {
+                        setPlanning(false);
+                      }
+                    })}>Try this version</button>
+                  </details>
+                ))}
+              </section>}
             </>}
             {reviewStep === 2 && curriculum}
             {reviewStep === 3 && <ul>{plan.journal.map(j => (
@@ -412,17 +422,10 @@ function Coach({ id, shared, updateShared, storage, mode, rename }: {
             ))}</ul>}
             {reviewStep === 4 && <p>{s.name} will help you work toward {plan.objective}.</p>}
             <footer><span className="setup-status" role="status">{busy && <><Icon name="spark"/>{planning ? "Putting your plan together…" : "Coach is on it…"}</>}</span>
-              {stretch && reviewStep === 1 ? <>
-                <button className="soft" onClick={() => setStretch(undefined)}>Keep my plan</button>
-                <button onClick={() => {
-                  save({ plan: { ...stretch, lessonIds: stretch.lessons.map(() => crypto.randomUUID()) } });
-                  setStretch(undefined);
-                  setReviewStep(2);
-                }}>Try this version</button>
-              </> : reviewStep < 4 ? <button disabled={!plan.objective.trim()} onClick={() => setReviewStep(reviewStep + 1)}>Next →</button> :
+              {reviewStep < 4 ? <button disabled={!plan.objective.trim()} onClick={() => setReviewStep(reviewStep + 1)}>Next →</button> :
                 <button onClick={() => {
                   const created = dateKey(new Date());
-                  save({ approved: !storage.requireAccount, created, commitments: [{ from: created, days: s.days }], plan: storage.requireAccount ? plan : { ...plan, forecast: "", milestones: undefined } });
+                  save({ approved: !storage.requireAccount, created, commitments: [{ from: created, days: s.days }], plan: storage.requireAccount ? plan : { ...plan, forecast: "", milestones: undefined, stretchOptions: undefined } });
                   storage.requireAccount?.();
                 }}>{storage.requireAccount ? "Approve and save" : "Approve and start"}</button>}
             </footer>

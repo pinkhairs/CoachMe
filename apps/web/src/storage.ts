@@ -3,6 +3,7 @@ export type JournalType = { name: string; fields: string[] };
 export type Plan = {
   objective: string;
   forecast: string;
+  stretchOptions?: { title: string; forecast: string }[];
   milestones?: string[];
   lessons: string[];
   lessonIds?: string[];

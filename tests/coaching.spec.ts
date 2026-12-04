@@ -33,6 +33,7 @@ for (const goal of ["Code Python", "Lose weight"]) {
 
     await page.route("**/api/account", route => route.fulfill({ json: { enabled: false, registration: false, user: null } }));
     await page.goto("/");
+    await page.getByRole("button", { name: "Get started" }).click();
     if (goal === "Lose weight") await page.getByRole("button", { name: goal }).click();
     else {
       await page.getByRole("button",{name:"Something else",exact:true}).click();
