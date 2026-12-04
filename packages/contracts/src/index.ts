@@ -9,6 +9,7 @@ export const workflows = {
   discover: z.object({ question: z.string(), options: z.array(text).max(4).optional() }),
   plan: z.object({
     objective: text,
+    firstStep: text.optional(),
     forecast: text,
     stretchOptions: z.array(z.object({ title: text, forecast: text })).max(3).optional(),
     milestones: z.array(text).max(3).optional(),

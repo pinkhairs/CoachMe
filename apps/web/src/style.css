@@ -292,3 +292,10 @@ article button:has(~ button):not(.soft) {max-width:100%}
 .stretch-chevron { margin-left: auto; flex: 0 0 9px; height: 9px; border: solid var(--pine); border-width: 0 2px 2px 0; transform: rotate(45deg); }
 .stretch-options details[open] .stretch-chevron { transform: rotate(225deg); }
 .stretch-options details > button { margin: 6px 0 14px; }
+
+.journal-preview { background: #fffdf4; border: 1px solid #ddd9cb; border-radius: 20px }
+.journal-preview h2 { display: flex; align-items: center; gap: 10px; color: var(--pine); font: 700 1.125rem system-ui }
+.journal-preview h2 svg { flex: none }
+.journal-preview ul { padding: 0; list-style: none }
+.journal-preview li { margin: 6px 0; display: flex; gap: 8px }
+.journal-preview li::before { content: "–"; color: var(--pine) }

@@ -213,8 +213,6 @@ export function AccountGate({ children }: { children: (storage: CoachStorage, mo
     {auth && <main>
     <button disabled={busy} className="soft" onClick={()=>showAuth(false)}>← Back to setup</button>
     <h1>Sign in to CoachMe</h1>
-    <p>{info.registration ? "Sign in or create an account to continue. Use at least 12 characters for your password." : "Sign in to continue."}</p>
-    {guest.getItem(coachKey("first")) && <p>Your setup stays in this tab until you sign in. An empty account will keep these answers. If you already have coaches, your existing workspace will open instead.</p>}
     {error && <p role="alert">{error}</p>}
     <form onSubmit={event => {
       event.preventDefault();

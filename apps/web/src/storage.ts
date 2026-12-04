@@ -3,6 +3,7 @@ export type JournalType = { name: string; fields: string[] };
 export type Plan = {
   objective: string;
   forecast: string;
+  firstStep?: string;
   stretchOptions?: { title: string; forecast: string }[];
   milestones?: string[];
   lessons: string[];
@@ -23,6 +24,7 @@ export type Lesson = {
 };
 export type State = {
   goal: string;
+  baseline?: Record<string, Record<string, string>>;
   name: string;
   style: string;
   days: number;
